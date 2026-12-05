@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Find a Doctor - Clinic Portal{% endblock %}
+{% block content %}
+{% set specialties = ['Cardiology', 'Dermatology', 'Pediatrics', 'Neurology', 'Orthopedics', 'General Medicine'] %}
+<h1 class="page-title">Doctor search results</h1>
+
+<form class="card-clinic row g-3" action="/doctors" method="get">
+  <div class="col-md-5">
+    <label class="form-label" for="q">Doctor name or specialty</label>
+    <input class="form-control" type="text" id="q" name="q" value="{{ q }}">
+  </div>
+  <div class="col-md-4">
+    <label class="form-label" for="specialty">Specialty</label>
+    <select class="form-select" id="specialty" name="specialty">
+      <option value="">All specialties</option>
+      {% for s in specialties %}
+        <option value="{{ s }}" {{ 'selected' if specialty == s }}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3 d-flex align-items-end">
+    <button class="btn btn-primary w-100" type="submit">Search</button>
+  </div>
+</form>
+
+{% for doctor in doctors %}
+  <article class="card-clinic doctor-card">
+    <div>
+      <h2>{{ doctor.name }}</h2>
+      <div>{{ doctor.specialty }}{% if doctor.alma_mater %} &middot; {{ doctor.alma_mater }}{% endif %}</div>
+      <div class="muted">
+        Consultation fee: ${{ '%.2f'|format(doctor.consultation_fee) }}
+        {% if doctor.schedule and doctor.schedule.working_hours %}
+          &middot; Hours: {{ doctor.schedule.working_hours }}
+        {% endif %}
+      </div>
+      <div class="mt-2">
+        <span class="live-badge live-{{ doctor.live_status|lower|replace(' ', '-') }}">{{ doctor.live_status }}</span>
+      </div>
+    </div>
+    <a class="btn btn-primary" href="/appointments/book?doctor_id={{ doctor.doctor_id }}">View / Book</a>
+  </article>
+{% else %}
+  <div class="card-clinic">
+    <p class="mb-2"><strong>No doctors match your search.</strong></p>
+    <p class="mb-0">Try a different name or choose <a href="/doctors">all specialties</a>.</p>
+  </div>
+{% endfor %}
+{% endblock %}

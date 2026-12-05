@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}My Dashboard - Clinic Portal{% endblock %}
+{% block content %}
+<h1 class="page-title">Welcome, {{ patient.name }}</h1>
+
+<section class="card-clinic" id="appointments">
+  <h2>Upcoming appointments</h2>
+  {% if appointments %}
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead><tr><th>Doctor</th><th>Date and time</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for appt in appointments %}
+        <tr>
+          <td>{{ appt.doctor.name }}<div class="muted small">{{ appt.doctor.specialty }}</div></td>
+          <td>{{ appt.date_time.strftime('%a %d %b %Y, %H:%M') }}</td>
+          <td>{{ appt.type }}</td>
+          <td><span class="status-badge status-{{ appt.status }}">{{ appt.status|capitalize }}</span></td>
+          <td>
+            {% if appt.status in ('pending', 'accepted') %}
+              <form class="inline-form" method="post" action="/appointments/{{ appt.appointment_id }}/reschedule">
+                <label class="visually-hidden" for="new-{{ appt.appointment_id }}">New date and time</label>
+                <input class="form-control" type="datetime-local" id="new-{{ appt.appointment_id }}" name="new_date_time" step="1800" required>
+                <button class="btn btn-outline-primary" type="submit">Reschedule</button>
+              </form>
+              <form class="inline-form" method="post" action="/appointments/{{ appt.appointment_id }}/cancel"
+                    onsubmit="return confirm('Cancel this appointment?');">
+                <button class="btn btn-outline-danger" type="submit">Cancel</button>
+              </form>
+            {% else %}
+              <span class="muted">No actions</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p>You have no appointments yet. <a href="/doctors">Find a doctor and book one.</a></p>
+  {% endif %}
+</section>
+
+<section class="card-clinic" id="history">
+  <h2>Medical history</h2>
+  {% if records %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>Date</th><th>Doctor</th><th>Diagnosis</th><th>Clinical notes</th></tr></thead>
+      <tbody>
+      {% for rec in records %}
+        <tr>
+          <td>{{ rec.created_at.strftime('%d %b %Y') }}</td>
+          <td>{{ rec.doctor.name }}</td>
+          <td>{{ rec.diagnosis }}</td>
+          <td class="pre-line">{{ rec.clinical_notes }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="mb-0 muted">No medical records yet.</p>{% endif %}
+
+  <h2 class="mt-4">Prescriptions</h2>
+  {% if prescriptions %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>Date issued</th><th>Doctor</th><th>Details</th></tr></thead>
+      <tbody>
+      {% for rx in prescriptions %}
+        <tr>
+          <td>{{ rx.date_issued.strftime('%d %b %Y') }}</td>
+          <td>{{ rx.doctor.name }}</td>
+          <td class="pre-line">{{ rx.details }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="mb-0 muted">No prescriptions yet.</p>{% endif %}
+</section>
+
+<section class="card-clinic" id="billing">
+  <h2>Billing statements</h2>
+  {% if bills %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>Date</th><th>Amount</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for bill in bills %}
+        <tr>
+          <td>{{ bill.date.strftime('%d %b %Y') }}</td>
+          <td>${{ '%.2f'|format(bill.amount) }}</td>
+          <td><span class="status-badge status-{{ bill.status|lower }}">{{ bill.status }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="mb-0 muted">No billing statements yet.</p>{% endif %}
+</section>
+
+<section class="card-clinic" id="profile">
+  <h2>Profile settings</h2>
+  <form method="post" action="/patient/profile" class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label" for="name">Full name</label>
+      <input class="form-control" type="text" id="name" name="name" value="{{ patient.name }}" required>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label" for="emergency_contact">Emergency contact</label>
+      <input class="form-control" type="text" id="emergency_contact" name="emergency_contact"
+             value="{{ patient.emergency_contact or '' }}" placeholder="Name and phone number">
+    </div>
+    <div class="col-12">
+      <label class="form-label" for="insurance_info">Insurance information</label>
+      <input class="form-control" type="text" id="insurance_info" name="insurance_info"
+             value="{{ patient.insurance_info or '' }}" placeholder="Provider and policy number">
+    </div>
+    <div class="col-12"><button class="btn btn-primary" type="submit">Save profile</button></div>
+  </form>
+</section>
+{% endblock %}

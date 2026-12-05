@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Register - Clinic Portal{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-5">
+    <h1 class="page-title">Create your account</h1>
+    <form class="card-clinic" method="post" action="/register">
+      <div class="mb-3">
+        <label class="form-label" for="name">Full name</label>
+        <input class="form-control" type="text" id="name" name="name" value="{{ request.form.get('name', '') }}" required autofocus>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="email">Email address</label>
+        <input class="form-control" type="email" id="email" name="email" value="{{ request.form.get('email', '') }}" required>
+      </div>
+      <div class="mb-4">
+        <label class="form-label" for="password">Password</label>
+        <input class="form-control" type="password" id="password" name="password" minlength="8" required aria-describedby="pwHelp">
+        <div id="pwHelp" class="form-text">At least 8 characters.</div>
+      </div>
+      <button class="btn btn-primary w-100" type="submit">Register</button>
+      <p class="mt-3 mb-0">Already registered? <a href="/login">Sign in</a></p>
+    </form>
+  </div>
+</div>
+{% endblock %}
