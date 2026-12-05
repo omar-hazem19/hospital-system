@@ -12,7 +12,6 @@ from model.models import (Appointment, BillingStatement, Doctor,
 
 
 # Clinic-wide rules (Design Doc Appendix B, item 2: slot length & pricing).
-# Change these constants if the team decides differently.
 
 SLOT_MINUTES = 30                  # every appointment lasts one 30-minute slot
 APPOINTMENT_TYPES = ("Consultation", "Follow-up")
