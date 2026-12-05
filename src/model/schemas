@@ -1,0 +1,106 @@
+"""Pydantic v2 input-validation models.
+
+Controllers build one of these from ``request.form``; if the data is bad a
+``ValidationError`` is raised and turned into a friendly message with
+``error_message()``.
+"""
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import (BaseModel, ConfigDict, EmailStr, Field, StringConstraints,
+                      ValidationError, field_validator)
+
+
+class _Base(BaseModel):
+    # Every string field is stripped of leading/trailing whitespace.
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+
+class RegisterSchema(BaseModel):
+    # Not based on _Base: the password must NOT be stripped (spaces are valid
+    # password characters and login compares it exactly as typed).
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def _not_blank(cls, value):
+        if not value.strip():
+            raise ValueError("Password cannot be blank.")
+        return value
+
+
+class PatientProfileSchema(_Base):
+    name: str = Field(min_length=2, max_length=100)
+    emergency_contact: str = Field(default="", max_length=255)
+    insurance_info: str = Field(default="", max_length=255)
+
+
+class DoctorProfileSchema(_Base):
+    name: str = Field(min_length=2, max_length=100)
+    specialty: str = Field(min_length=2, max_length=100)
+    alma_mater: str = Field(default="", max_length=150)
+    live_status: Literal["Available", "In Consultation", "Offline"]
+
+
+class ScheduleSchema(_Base):
+    # Detailed format checks (HH:MM-HH:MM, day names) live in services.py so the
+    # same rules protect every caller. Here we only check presence and length.
+    working_hours: str = Field(min_length=1, max_length=50)
+    break_times: str = Field(default="", max_length=100)
+    unavailable_days: str = Field(default="", max_length=100)
+
+
+class BookingSchema(_Base):
+    doctor_id: int = Field(gt=0)
+    date_time: datetime
+    type: Literal["Consultation", "Follow-up"] = "Consultation"
+
+
+class ClinicalRecordSchema(_Base):
+    diagnosis: str = Field(min_length=1, max_length=255)
+    clinical_notes: str = Field(min_length=1)
+    prescription_details: str | None = None
+
+    @field_validator("prescription_details")
+    @classmethod
+    def _blank_means_none(cls, value):
+        """An empty prescription box means 'no prescription'."""
+        return value or None
+
+
+def first_error_message(exc: ValidationError) -> str:
+    """Turn the first Pydantic error into a short, human-readable sentence."""
+    err = exc.errors()[0]
+    loc = err.get("loc") or ()
+    field = str(loc[-1]).replace("_", " ").capitalize() if loc else "Input"
+    kind = err.get("type", "")
+    ctx = err.get("ctx") or {}
+
+    if kind == "missing":
+        msg = "This field is required."
+    elif kind == "string_too_short":
+        msg = f"Must be at least {ctx.get('min_length', 1)} character(s) long."
+    elif kind == "string_too_long":
+        msg = f"Must be at most {ctx.get('max_length', '')} characters long."
+    elif kind == "literal_error":
+        msg = "Please choose one of the listed options."
+    elif kind.startswith("datetime"):
+        msg = "Please enter a valid date and time."
+    elif kind in ("int_parsing", "int_type", "greater_than"):
+        msg = "Please choose a valid option."
+    elif "email" in err.get("msg", "").lower():
+        msg = "Please enter a valid email address."
+    else:
+        msg = err.get("msg", "Invalid value.")
+        if msg.startswith("Value error, "):
+            msg = msg[len("Value error, "):]
+    return f"{field}: {msg}"
+
+
+def error_message(exc: Exception) -> str:
+    """Single helper for controllers: works for ValidationError and ValueError."""
+    if isinstance(exc, ValidationError):
+        return first_error_message(exc)
+    return str(exc)
