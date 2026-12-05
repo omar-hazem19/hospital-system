@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Patient Chart - Clinic Portal{% endblock %}
+{% block content %}
+<h1 class="page-title">Patient chart: {{ patient.name }}</h1>
+
+<section class="card-clinic">
+  <h2>Patient information</h2>
+  <dl class="row mb-0">
+    <dt class="col-sm-4">Name</dt><dd class="col-sm-8">{{ patient.name }}</dd>
+    <dt class="col-sm-4">Emergency contact</dt><dd class="col-sm-8">{{ patient.emergency_contact or 'Not provided' }}</dd>
+    <dt class="col-sm-4">Insurance information</dt><dd class="col-sm-8">{{ patient.insurance_info or 'Not provided' }}</dd>
+  </dl>
+</section>
+
+{% if appointment %}
+<section class="card-clinic">
+  <h2>Encounter: {{ appointment.date_time.strftime('%a %d %b %Y, %H:%M') }} ({{ appointment.type }})</h2>
+  {% if appointment.status == 'accepted' %}
+  <form method="post" action="/clinical/appointment/{{ appointment.appointment_id }}/record">
+    <div class="mb-3">
+      <label class="form-label" for="diagnosis">Diagnosis</label>
+      <input class="form-control" type="text" id="diagnosis" name="diagnosis" required>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="clinical_notes">Clinical notes</label>
+      <textarea class="form-control" id="clinical_notes" name="clinical_notes" rows="5" required></textarea>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="prescription_details">Prescription (optional)</label>
+      <textarea class="form-control" id="prescription_details" name="prescription_details" rows="3"
+                placeholder="Optional medication, dosage, instructions..."></textarea>
+    </div>
+    <button class="btn btn-primary" type="submit">Save Clinical Entry</button>
+    <a class="btn btn-outline-primary ms-2" href="/doctor/dashboard">Back to workspace</a>
+  </form>
+  {% else %}
+    <p class="mb-0">This appointment is <span class="status-badge status-{{ appointment.status }}">{{ appointment.status|capitalize }}</span>,
+       so no new entry can be added.</p>
+  {% endif %}
+</section>
+{% else %}
+  <p><a class="btn btn-outline-primary" href="/doctor/dashboard">Back to workspace</a></p>
+{% endif %}
+
+<section class="card-clinic">
+  <h2>Past records</h2>
+  {% if records %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>Date</th><th>Doctor</th><th>Diagnosis</th><th>Notes</th></tr></thead>
+      <tbody>
+      {% for rec in records %}
+        <tr>
+          <td>{{ rec.created_at.strftime('%d %b %Y') }}</td>
+          <td>{{ rec.doctor.name }}</td>
+          <td>{{ rec.diagnosis }}</td>
+          <td class="pre-line">{{ rec.clinical_notes }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="mb-0 muted">No past records.</p>{% endif %}
+
+  <h2 class="mt-4">Prescriptions</h2>
+  {% if prescriptions %}
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>Date issued</th><th>Doctor</th><th>Details</th></tr></thead>
+      <tbody>
+      {% for rx in prescriptions %}
+        <tr>
+          <td>{{ rx.date_issued.strftime('%d %b %Y') }}</td>
+          <td>{{ rx.doctor.name }}</td>
+          <td class="pre-line">{{ rx.details }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="mb-0 muted">No prescriptions.</p>{% endif %}
+</section>
+{% endblock %}

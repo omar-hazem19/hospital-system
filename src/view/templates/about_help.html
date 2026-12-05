@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}About &amp; Help - Clinic Portal{% endblock %}
+{% block content %}
+<h1 class="page-title">About the clinic</h1>
+<div class="card-clinic">
+  <p>Clinic Portal lets you find a doctor, book and manage appointments, and read your
+     medical history, prescriptions and billing estimates in one safe place.
+     Doctors and front desk staff use the same portal to keep schedules and records up to date.</p>
+</div>
+
+<h2 class="page-title" id="faq">Help: common questions</h2>
+<div class="accordion" id="faqAccordion">
+  <div class="accordion-item">
+    <h3 class="accordion-header">
+      <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">How do I register?</button>
+    </h3>
+    <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqAccordion">
+      <div class="accordion-body">Choose <strong>Register</strong> in the top menu, enter your name, email and a password
+        of at least 8 characters, then sign in. You can add your emergency contact and insurance details later on your dashboard.</div>
+    </div>
+  </div>
+  <div class="accordion-item">
+    <h3 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">How do I find a doctor?</button>
+    </h3>
+    <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+      <div class="accordion-body">Use the search box on the Home page, or open <a href="/doctors">Book Appointment</a>.
+        You can search by doctor name or choose a specialty.</div>
+    </div>
+  </div>
+  <div class="accordion-item">
+    <h3 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">How do I book an appointment?</button>
+    </h3>
+    <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+      <div class="accordion-body">Sign in, press <strong>View / Book</strong> next to a doctor, pick a date and time, and press
+        <strong>Confirm Booking</strong>. You will see the estimated cost before you confirm. The doctor then accepts or declines your request.</div>
+    </div>
+  </div>
+  <div class="accordion-item">
+    <h3 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4">How do I change or cancel an appointment?</button>
+    </h3>
+    <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+      <div class="accordion-body">Open <strong>My Dashboard</strong>. Next to each upcoming appointment you can pick a new time
+        and press <strong>Reschedule</strong>, or press <strong>Cancel</strong>.</div>
+    </div>
+  </div>
+  <div class="accordion-item">
+    <h3 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5">Where can I see my prescriptions?</button>
+    </h3>
+    <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+      <div class="accordion-body">After a visit, your doctor's diagnosis, notes and prescriptions appear under
+        <strong>Medical History &amp; Prescriptions</strong> on your dashboard.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
