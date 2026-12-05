@@ -2,7 +2,7 @@
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from pydantic import ValidationError
 
-from controller.routes.auth_routes import role_required
+from controller.routes.auth import role_required
 from model.schemas import ClinicalRecordSchema, error_message
 from model.services import (get_appointment_for_doctor, get_patient_chart,
                                 save_clinical_record)

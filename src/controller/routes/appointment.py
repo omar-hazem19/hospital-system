@@ -4,7 +4,7 @@ from datetime import datetime
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from pydantic import ValidationError
 
-from controller.routes.auth_routes import home_for_role, login_required, role_required
+from controller.routes.auth import home_for_role, login_required, role_required
 from model.schemas import BookingSchema, error_message
 from model.services import (book_appointment, cancel_appointment,
                             frontdesk_book_appointment, get_billing_estimate,

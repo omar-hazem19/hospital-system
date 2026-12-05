@@ -2,11 +2,11 @@
 from flask import Flask, flash, redirect, render_template, request, url_for
 
 from config import Config
-from controller.routes.appointment_routes import appointment_bp
-from controller.routes.auth_routes import auth_bp
-from controller.routes.clinical_routes import clinical_bp
-from controller.routes.doctor_routes import doctor_bp
-from controller.routes.patient_routes import patient_bp
+from controller.routes.appointment import appointment_bp
+from controller.routes.auth import auth_bp
+from controller.routes.clinical import clinical_bp
+from controller.routes.doctor import doctor_bp
+from controller.routes.patient import patient_bp
 from model.database import db, init_db, seed_data
 
 app = Flask(__name__, template_folder="view/templates", static_folder="view/static")
