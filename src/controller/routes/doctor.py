@@ -46,7 +46,7 @@ def update_schedule():
 @role_required("doctor")
 def update_profile():
     try:
-        data = DoctorProfileSchema(
+        data = DoctorProfileSchema( #using doctor validation schema
             name=request.form.get("name"),
             specialty=request.form.get("specialty"),
             alma_mater=request.form.get("alma_mater", ""),
