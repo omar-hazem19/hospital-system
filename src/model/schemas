@@ -1,8 +1,4 @@
-"""Pydantic v2 input-validation models.
-
-Controllers build one of these from ``request.form``; if the data is bad a
-``ValidationError`` is raised and turned into a friendly message with
-``error_message()``.
+"""Pydantic v2 request and response validation schemas.
 """
 from datetime import datetime
 from typing import Annotated, Literal
@@ -46,7 +42,6 @@ class DoctorProfileSchema(_Base):
 
 class ScheduleSchema(_Base):
     # Detailed format checks (HH:MM-HH:MM, day names) live in services.py so the
-    # same rules protect every caller. Here we only check presence and length.
     working_hours: str = Field(min_length=1, max_length=50)
     break_times: str = Field(default="", max_length=100)
     unavailable_days: str = Field(default="", max_length=100)

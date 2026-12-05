@@ -4,8 +4,8 @@ from datetime import datetime
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from pydantic import ValidationError
 
-from controller.routes.auth_routes import home_for_role, login_required, role_required
-from model.schemas import BookingSchema, error_message
+from controller.routes.auth import home_for_role, login_required, role_required
+from model import BookingSchema, error_message
 from model.services import (book_appointment, cancel_appointment,
                             frontdesk_book_appointment, get_billing_estimate,
                             get_doctor, reschedule_appointment,
@@ -110,7 +110,7 @@ def decision(appointment_id):
 def frontdesk_book():
     if request.method == "POST":
         try:
-            data = BookingSchema(
+            data = BookingSchema( #using the appointment schema 
                 doctor_id=request.form.get("doctor_id"),
                 date_time=request.form.get("date_time"),
                 type=request.form.get("type") or "Consultation",
