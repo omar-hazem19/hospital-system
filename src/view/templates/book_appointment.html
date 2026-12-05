@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Book Appointment - Clinic Portal{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <h1 class="page-title">Appointment booking</h1>
+
+    <div class="card-clinic">
+      <h2 class="mb-1">{{ doctor.name }}</h2>
+      <div>{{ doctor.specialty }}</div>
+      {% if doctor.schedule and doctor.schedule.working_hours %}
+        <div class="muted mt-2">
+          Working hours: {{ doctor.schedule.working_hours }}
+          {% if doctor.schedule.break_times %}(break {{ doctor.schedule.break_times }}){% endif %}.
+          {% if doctor.schedule.unavailable_days %}Not available on: {{ doctor.schedule.unavailable_days }}.{% endif %}
+          Appointments last 30 minutes.
+        </div>
+      {% endif %}
+    </div>
+
+    <form class="card-clinic" method="post" action="/appointments/book">
+      <input type="hidden" name="doctor_id" value="{{ doctor.doctor_id }}">
+
+      <div class="mb-3">
+        <label class="form-label" for="type">Appointment type</label>
+        <!-- Changing the type reloads the page so the estimate updates -->
+        <select class="form-select" id="type" name="type"
+                onchange="window.location.href='/appointments/book?doctor_id={{ doctor.doctor_id }}&type=' + encodeURIComponent(this.value)">
+          <option value="Consultation" {{ 'selected' if appt_type == 'Consultation' }}>Consultation</option>
+          <option value="Follow-up" {{ 'selected' if appt_type == 'Follow-up' }}>Follow-up</option>
+        </select>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label" for="date_time">Date and time</label>
+        <input class="form-control" type="datetime-local" id="date_time" name="date_time" step="1800" required>
+        <div class="form-text">Choose a time on the hour or half hour.</div>
+      </div>
+
+      <div class="mb-4 p-3" style="background: var(--primary-soft); border-radius: 8px;">
+        Estimated billing: <strong>${{ '%.2f'|format(estimate) }}</strong>
+        <div class="form-text">This is an estimate. The final bill is issued after your visit.</div>
+      </div>
+
+      <button class="btn btn-primary" type="submit">Confirm Booking</button>
+      <a class="btn btn-outline-primary ms-2" href="/doctors">Back to doctors</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Doctor Workspace - Clinic Portal{% endblock %}
+{% block content %}
+<h1 class="page-title">Doctor workspace: {{ doctor.name }}
+  <span class="live-badge live-{{ doctor.live_status|lower|replace(' ', '-') }} fs-6 align-middle">{{ doctor.live_status }}</span>
+</h1>
+
+<section class="card-clinic" id="pending">
+  <h2>Pending requests</h2>
+  {% if pending_requests %}
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead><tr><th>Patient</th><th>Date and time</th><th>Type</th><th>Decision</th></tr></thead>
+      <tbody>
+      {% for req in pending_requests %}
+        <tr>
+          <td>{{ req.patient.name }}</td>
+          <td>{{ req.date_time.strftime('%a %d %b %Y, %H:%M') }}</td>
+          <td>{{ req.type }}</td>
+          <td>
+            <form class="inline-form" method="post" action="/appointments/{{ req.appointment_id }}/decision">
+              <button class="btn btn-primary" type="submit" name="decision" value="accepted">Accept</button>
+            </form>
+            <form class="inline-form" method="post" action="/appointments/{{ req.appointment_id }}/decision">
+              <button class="btn btn-outline-danger" type="submit" name="decision" value="declined">Decline</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="mb-0 muted">No pending requests.</p>{% endif %}
+</section>
+
+<section class="card-clinic" id="appointments">
+  <h2>Today's and upcoming appointments</h2>
+  {% if appointments %}
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead><tr><th>Patient</th><th>Date and time</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for appt in appointments %}
+        <tr>
+          <td>{{ appt.patient.name }}</td>
+          <td>{{ appt.date_time.strftime('%a %d %b %Y, %H:%M') }}</td>
+          <td>{{ appt.type }}</td>
+          <td><span class="status-badge status-{{ appt.status }}">{{ appt.status|capitalize }}</span></td>
+          <td>
+            <a class="btn btn-primary btn-sm" href="/clinical/appointment/{{ appt.appointment_id }}/record">Open Encounter / Prescribe</a>
+            <a class="btn btn-outline-primary btn-sm" href="/clinical/patient/{{ appt.patient_id }}">View Chart</a>
+            <form class="inline-form" method="post" action="/appointments/{{ appt.appointment_id }}/cancel"
+                  onsubmit="return confirm('Cancel this appointment?');">
+              <button class="btn btn-outline-danger btn-sm" type="submit">Cancel</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="mb-0 muted">No accepted appointments right now.</p>{% endif %}
+</section>
+
+<div class="row">
+  <div class="col-lg-6">
+    <section class="card-clinic" id="schedule">
+      <h2>Schedule management</h2>
+      <form method="post" action="/doctor/schedule">
+        <div class="mb-3">
+          <label class="form-label" for="working_hours">Working hours</label>
+          <input class="form-control" type="text" id="working_hours" name="working_hours"
+                 value="{{ schedule.working_hours if schedule else '' }}" placeholder="09:00-17:00" required>
+          <div class="form-text">24-hour format, start-end.</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="break_times">Break times</label>
+          <input class="form-control" type="text" id="break_times" name="break_times"
+                 value="{{ schedule.break_times if schedule else '' }}" placeholder="13:00-14:00">
+          <div class="form-text">Separate several breaks with commas. Leave empty for none.</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="unavailable_days">Unavailable days</label>
+          <input class="form-control" type="text" id="unavailable_days" name="unavailable_days"
+                 value="{{ schedule.unavailable_days if schedule else '' }}" placeholder="Friday,Saturday">
+          <div class="form-text">Day names separated by commas.</div>
+        </div>
+        <button class="btn btn-primary" type="submit">Save schedule</button>
+      </form>
+    </section>
+  </div>
+
+  <div class="col-lg-6">
+    <section class="card-clinic" id="profile">
+      <h2>Profile and live status</h2>
+      <form method="post" action="/doctor/profile">
+        <div class="mb-3">
+          <label class="form-label" for="name">Name</label>
+          <input class="form-control" type="text" id="name" name="name" value="{{ doctor.name }}" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="specialty">Specialty</label>
+          <input class="form-control" type="text" id="specialty" name="specialty" value="{{ doctor.specialty }}" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="alma_mater">Alma mater</label>
+          <input class="form-control" type="text" id="alma_mater" name="alma_mater" value="{{ doctor.alma_mater or '' }}">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="live_status">Live status</label>
+          <select class="form-select" id="live_status" name="live_status">
+            {% for s in ['Available', 'In Consultation', 'Offline'] %}
+              <option value="{{ s }}" {{ 'selected' if doctor.live_status == s }}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit">Save profile</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Front Desk Booking - Clinic Portal{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <h1 class="page-title">Front desk booking</h1>
+    <p class="muted">Book on behalf of a walk-in patient. If the email is new, a basic patient account is created.</p>
+
+    <form class="card-clinic row g-3" method="post" action="/frontdesk/book">
+      <div class="col-md-6">
+        <label class="form-label" for="patient_name">Patient name</label>
+        <input class="form-control" type="text" id="patient_name" name="patient_name" required>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="patient_email">Patient email</label>
+        <input class="form-control" type="email" id="patient_email" name="patient_email" required>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="doctor_id">Doctor</label>
+        <select class="form-select" id="doctor_id" name="doctor_id" required>
+          {% for d in doctors %}
+            <option value="{{ d.doctor_id }}">{{ d.name }} - {{ d.specialty }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="type">Appointment type</label>
+        <select class="form-select" id="type" name="type">
+          <option value="Consultation">Consultation</option>
+          <option value="Follow-up">Follow-up</option>
+        </select>
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="date_time">Date and time</label>
+        <input class="form-control" type="datetime-local" id="date_time" name="date_time" step="1800" required>
+        <div class="form-text">The same schedule and double-booking rules apply as for patients.</div>
+      </div>
+      <div class="col-12"><button class="btn btn-primary" type="submit">Book appointment</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
