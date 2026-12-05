@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Welcome - Clinic Portal{% endblock %}
+{% block content %}
+{% set specialties = ['Cardiology', 'Dermatology', 'Pediatrics', 'Neurology', 'Orthopedics', 'General Medicine'] %}
+<section class="hero">
+  <h1>Welcome to the Clinic</h1>
+  <p>Find a doctor and book an appointment</p>
+
+  <form class="search-box row g-3 mx-auto" style="max-width: 760px;" action="/doctors" method="get">
+    <div class="col-md-6">
+      <label class="form-label" for="q">Doctor name or specialty</label>
+      <input class="form-control" type="text" id="q" name="q" placeholder="Search by specialty or doctor">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="specialty">Specialty</label>
+      <select class="form-select" id="specialty" name="specialty">
+        <option value="">All specialties</option>
+        {% for s in specialties %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex align-items-end">
+      <button class="btn btn-primary w-100" type="submit">Search</button>
+    </div>
+  </form>
+
+  <div class="mt-4">
+    <a class="btn btn-hero" href="/doctors">Book Appointment</a>
+  </div>
+</section>
+{% endblock %}

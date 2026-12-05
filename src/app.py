@@ -1,0 +1,53 @@
+"""Flask entry point: wires config, database, blueprints and public pages."""
+from flask import Flask, flash, redirect, render_template, request, url_for
+
+from config import Config
+from controller.routes.appointment_routes import appointment_bp
+from controller.routes.auth_routes import auth_bp
+from controller.routes.clinical_routes import clinical_bp
+from controller.routes.doctor_routes import doctor_bp
+from controller.routes.patient_routes import patient_bp
+from model.database import db, init_db, seed_data
+
+app = Flask(__name__, template_folder="view/templates", static_folder="view/static")
+app.config.from_object(Config)
+
+# Create tables, then insert demo accounts (only if the database is empty).
+init_db(app)
+with app.app_context():
+    seed_data()
+
+for blueprint in (auth_bp, patient_bp, doctor_bp, appointment_bp, clinical_bp):
+    app.register_blueprint(blueprint)
+
+
+# ----- Public pages ---------------------------------------------------------
+@app.route("/")
+def home():
+    return render_template("home.html")
+
+
+@app.route("/about")
+@app.route("/help")
+def about_help():
+    return render_template("about_help.html")
+
+
+# ----- Safe error pages (NFR-06: never show stack traces to users) -----------
+@app.errorhandler(404)
+def not_found(_error):
+    if request.path == "/favicon.ico":
+        return "", 204
+    flash("Sorry, that page does not exist.", "warning")
+    return redirect(url_for("home"))
+
+
+@app.errorhandler(500)
+def server_error(_error):
+    db.session.rollback()
+    flash("Something went wrong on our side. Please try again.", "danger")
+    return redirect(url_for("home"))
+
+
+if __name__ == "__main__":
+    app.run(debug=True)
