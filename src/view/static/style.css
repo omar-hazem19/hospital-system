@@ -1,0 +1,107 @@
+/* Clinic Portal - calm blue/teal palette, large text, high contrast.
+   Designed for easy reading by elderly patients (SRS usability goal). */
+:root {
+  --primary: #0b6a88;
+  --primary-dark: #084e65;
+  --primary-soft: #e3f2f6;
+  --page-bg: #f1f7f9;
+  --card-bg: #ffffff;
+  --text: #10242c;
+  --muted: #3f5a65;
+  --border: #c5d9e0;
+  --focus: #ffb703;
+}
+
+html { font-size: 17px; }
+body {
+  font-family: "Atkinson Hyperlegible", "Segoe UI", Arial, sans-serif;
+  background: var(--page-bg);
+  color: var(--text);
+  line-height: 1.6;
+}
+h1, h2, h3, h4 { font-weight: 700; color: var(--text); }
+a { color: var(--primary-dark); }
+
+/* Keyboard focus must always be visible */
+a:focus-visible, button:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible, .btn:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---- Navbar ---- */
+.navbar-clinic { background: var(--primary-dark); }
+.navbar-clinic .navbar-brand { color: #fff; font-weight: 700; font-size: 1.3rem; }
+.navbar-clinic .nav-link { color: #e8f6fa; font-size: 1.05rem; padding: .6rem 1rem; }
+.navbar-clinic .nav-link:hover,
+.navbar-clinic .nav-link.active { color: #fff; text-decoration: underline; text-underline-offset: 6px; }
+.navbar-clinic .navbar-toggler { border-color: #fff; background: #fff; }
+
+/* ---- Cards & sections ---- */
+.card-clinic {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+.card-clinic h2 { font-size: 1.35rem; margin-bottom: 1rem; }
+.page-title { font-size: 1.9rem; margin: 1.5rem 0 1rem; }
+.muted { color: var(--muted); }
+
+/* ---- Buttons & forms (big targets) ---- */
+.btn { font-size: 1.05rem; font-weight: 600; padding: .6rem 1.2rem; border-radius: 8px; }
+.btn-primary { background: var(--primary); border-color: var(--primary); }
+.btn-primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+.btn-outline-primary { color: var(--primary-dark); border-color: var(--primary); }
+.btn-outline-primary:hover { background: var(--primary); border-color: var(--primary); }
+.form-control, .form-select { font-size: 1.05rem; padding: .7rem .9rem; border: 2px solid #8fb0bc; }
+.form-label { font-weight: 600; margin-bottom: .3rem; }
+.form-text { color: var(--muted); }
+
+/* ---- Home hero ---- */
+.hero {
+  background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+  color: #fff;
+  border-radius: 14px;
+  padding: 3.5rem 1.5rem;
+  margin-top: 1.5rem;
+  text-align: center;
+}
+.hero h1 { color: #fff; font-size: 2.6rem; }
+.hero p { font-size: 1.25rem; margin-bottom: 1.8rem; }
+.hero .search-box { background: #fff; border-radius: 12px; padding: 1.2rem; color: var(--text); text-align: left; }
+.btn-hero { background: #ffb703; color: #10242c; border: 0; font-size: 1.25rem; padding: .8rem 2.2rem; }
+.btn-hero:hover { background: #ffc933; color: #10242c; }
+
+/* ---- Status badges (appointments) ---- */
+.status-badge, .live-badge {
+  display: inline-block; padding: .2rem .8rem; border-radius: 999px;
+  font-size: .9rem; font-weight: 700; border: 2px solid transparent;
+}
+.status-pending   { background: #fff3cd; color: #664d03; border-color: #e0b84a; }
+.status-accepted  { background: #d6f0dd; color: #0f4d22; border-color: #5fb374; }
+.status-declined  { background: #f9d9d9; color: #7a1414; border-color: #d77070; }
+.status-cancelled { background: #e4e7e9; color: #2f3b41; border-color: #9aa5ab; }
+.status-completed { background: #d9e8fa; color: #0d3b75; border-color: #6d9ad6; }
+.status-estimated { background: #fff3cd; color: #664d03; border-color: #e0b84a; }
+/* Doctor live status */
+.live-available       { background: #d6f0dd; color: #0f4d22; border-color: #5fb374; }
+.live-in-consultation { background: #fff3cd; color: #664d03; border-color: #e0b84a; }
+.live-offline         { background: #e4e7e9; color: #2f3b41; border-color: #9aa5ab; }
+
+/* ---- Doctor cards & tables ---- */
+.doctor-card { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.doctor-card h2 { margin: 0 0 .2rem; font-size: 1.3rem; }
+.table { color: var(--text); }
+.table > :not(caption) > * > * { padding: .8rem .6rem; }
+.pre-line { white-space: pre-line; }
+.inline-form { display: inline-flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: .2rem 0; }
+.alert { font-size: 1.05rem; }
+.footer-note { color: var(--muted); text-align: center; padding: 2rem 0; font-size: .95rem; }
+
+@media (max-width: 576px) {
+  html { font-size: 16px; }
+  .hero h1 { font-size: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
