@@ -1,8 +1,4 @@
 """Business logic for the Doctor Appointment & Patient Portal.
-
-Pure Python + SQLAlchemy: no Flask request/session/flash in this file.
-Whenever a business rule fails we raise ``ValueError`` with a message that is
-safe and friendly to show directly to the user.
 """
 import secrets
 from datetime import datetime, timedelta
@@ -14,10 +10,10 @@ from model.models import (Appointment, BillingStatement, Doctor,
                           DoctorSchedule, MedicalRecord, Patient,
                           Prescription, User)
 
-# ---------------------------------------------------------------------------
+
 # Clinic-wide rules (Design Doc Appendix B, item 2: slot length & pricing).
 # Change these constants if the team decides differently.
-# ---------------------------------------------------------------------------
+
 SLOT_MINUTES = 30                  # every appointment lasts one 30-minute slot
 APPOINTMENT_TYPES = ("Consultation", "Follow-up")
 FOLLOW_UP_RATE = 0.6               # follow-ups cost 60% of the consultation fee
@@ -27,9 +23,9 @@ DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday",
              "Friday", "Saturday", "Sunday")
 
 
-# ---------------------------------------------------------------------------
+
 # Small internal helpers
-# ---------------------------------------------------------------------------
+
 def _commit():
     """Commit, turning any database failure into a safe, friendly error."""
     try:
@@ -90,9 +86,7 @@ def _required(value, label):
 def _get_doctor(doctor_id, lock=False):
     query = Doctor.query.filter_by(doctor_id=doctor_id)
     if lock:
-        # Row lock (MySQL/InnoDB): two people booking the same doctor at the
         # same moment are processed one after the other, so the conflict check
-        # below cannot be fooled by a race condition.
         query = query.with_for_update()
     doctor = query.first()
     if doctor is None:
@@ -168,9 +162,9 @@ def _validate_slot(doctor, date_time, exclude_appointment_id=None):
     return date_time
 
 
-# ---------------------------------------------------------------------------
+
 # FR-01 / FR-02: registration, login, patient profile
-# ---------------------------------------------------------------------------
+
 def register_patient(name, email, password) -> User:
     name = _required(name, "Name")
     email = _required(email, "Email").lower()
@@ -227,9 +221,9 @@ def get_patient_dashboard_data(patient_id) -> dict:
             "prescriptions": prescriptions, "bills": bills}
 
 
-# ---------------------------------------------------------------------------
+
 # FR-04 / FR-05 / FR-21: search, booking, billing estimate
-# ---------------------------------------------------------------------------
+
 def get_doctor(doctor_id) -> Doctor:
     """Small helper so controllers never need to query the database."""
     return _get_doctor(doctor_id)
@@ -307,9 +301,9 @@ def cancel_appointment(appointment_id, user_id, role) -> Appointment:
     return appt
 
 
-# ---------------------------------------------------------------------------
+
 # FR-07 / FR-08 / FR-22 / FR-23: doctor workspace
-# ---------------------------------------------------------------------------
+
 def review_appointment_request(appointment_id, doctor_id, decision) -> Appointment:
     decision = (decision or "").strip().lower()
     if decision not in ("accepted", "declined"):
@@ -352,7 +346,7 @@ def update_doctor_schedule(doctor_id, working_hours, break_times, unavailable_da
             raise ValueError("Break times must fall inside your working hours.")
     days = _parse_days(unavailable_days)
 
-    # Store a tidy, normalised version of what was typed.
+    #store a tidy, normalised version of what was typed.
     fmt = lambda t: t.strftime("%H:%M")
     schedule = doctor.schedule
     if schedule is None:
@@ -377,9 +371,9 @@ def update_doctor_profile(doctor_id, name, specialty, alma_mater, live_status) -
     return doctor
 
 
-# ---------------------------------------------------------------------------
+
 # FR-03 / FR-09 / FR-10 / FR-11: charts, diagnoses, prescriptions
-# ---------------------------------------------------------------------------
+
 def get_patient_chart(patient_id) -> dict:
     patient = _get_patient(patient_id)
     records = (MedicalRecord.query.filter_by(patient_id=patient_id)
@@ -425,9 +419,9 @@ def save_clinical_record(appointment_id, doctor_id, diagnosis, clinical_notes,
     return record
 
 
-# ---------------------------------------------------------------------------
+
 # FR-16: front desk booking for walk-in patients
-# ---------------------------------------------------------------------------
+
 def frontdesk_book_appointment(patient_email, patient_name, doctor_id, date_time, appt_type) -> tuple[Appointment, str | None]:
     email = _required(patient_email, "Patient email").lower()
     if "@" not in email or "." not in email.split("@")[-1]:
