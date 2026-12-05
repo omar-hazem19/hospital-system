@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from controller.routes.auth import home_for_role, login_required, role_required
 
-from model import BookingSchema, error_message
+from model.schemas import BookingSchema, error_message
 from model.services import (book_appointment, cancel_appointment,
                             frontdesk_book_appointment, get_billing_estimate,
                             get_doctor, reschedule_appointment,
