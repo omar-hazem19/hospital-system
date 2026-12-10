@@ -2,12 +2,12 @@
 from flask import Flask, flash, redirect, render_template, request, url_for
 
 from config import Config
-from controller.routes.appointment import appointment_bp
-from controller.routes.auth import auth_bp
-from controller.routes.clinical import clinical_bp
-from controller.routes.doctor import doctor_bp
-from controller.routes.patient import patient_bp
-from model.database import db, init_db, seed_data
+from src.controller.routes.appointment import appointment_bp
+from src.controller.routes.auth import auth_bp
+from src.controller.routes.clinical import clinical_bp
+from src.controller.routes.doctor import doctor_bp
+from src.controller.routes.patient import patient_bp
+from src.model.database import db, init_db, seed_data
 
 app = Flask(__name__, template_folder="view/templates", static_folder="view/static")
 app.config.from_object(Config)

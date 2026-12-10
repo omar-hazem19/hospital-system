@@ -5,8 +5,8 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from model.database import db
-from model.models import (Appointment, BillingStatement, Doctor,
+from src.model.database import db
+from src.model.models import (Appointment, BillingStatement, Doctor,
                           DoctorSchedule, MedicalRecord, Patient,
                           Prescription, User)
 

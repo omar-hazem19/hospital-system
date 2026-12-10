@@ -3,7 +3,7 @@ from datetime import datetime
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from model.database import db
+from src.model.database import db
 
 
 def _now():

@@ -5,8 +5,8 @@ from flask import (Blueprint, flash, redirect, render_template, request,
                    session, url_for)
 from pydantic import ValidationError
 
-from model.schemas import RegisterSchema, error_message
-from model.services import authenticate_user, register_patient
+from src.model.schemas import RegisterSchema, error_message
+from src.model.services import authenticate_user, register_patient
 
 auth_bp = Blueprint("auth", __name__)
 

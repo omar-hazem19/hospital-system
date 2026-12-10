@@ -2,9 +2,9 @@
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from pydantic import ValidationError
 
-from controller.routes.auth import role_required
-from model.schemas import DoctorProfileSchema, ScheduleSchema, error_message
-from model.services import (get_doctor_workspace_data,
+from src.controller.routes.auth import role_required
+from src.model.schemas import DoctorProfileSchema, ScheduleSchema, error_message
+from src.model.services import (get_doctor_workspace_data,
                             update_doctor_profile, update_doctor_schedule)
 
 doctor_bp = Blueprint("doctor", __name__)
