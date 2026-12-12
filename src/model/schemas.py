@@ -65,6 +65,41 @@ class ClinicalRecordSchema(_Base):
         return value or None
 
 
+ROLE_CHOICES = Literal["patient", "doctor", "front_desk", "admin"]
+
+class AdminCreateUserSchema(BaseModel):
+    # Not based on _Base: the password must not be stripped.
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    role: ROLE_CHOICES
+    specialty: str | None = Field(default=None, max_length=100)
+
+    @field_validator("password")
+    @classmethod
+    def _not_blank(cls, value):
+        if not value.strip():
+            raise ValueError("Password cannot be blank.")
+        return value
+
+    @field_validator("specialty")
+    @classmethod
+    def _blank_specialty_is_none(cls, value):
+        return (value or "").strip() or None
+
+
+class AdminUpdateUserSchema(_Base):
+    role: ROLE_CHOICES
+    status: Literal["active", "deactivated"]
+
+
+class AdminScheduleOverrideSchema(ScheduleSchema):
+    # Same fields and format rules as a doctor's own schedule + which doctor.
+    doctor_id: int = Field(gt=0)
+
+
+
+
 def first_error_message(exc: ValidationError) -> str:
     """Turn the first Pydantic error into a short, human-readable sentence."""
     err = exc.errors()[0]
@@ -99,3 +134,4 @@ def error_message(exc: Exception) -> str:
     if isinstance(exc, ValidationError):
         return first_error_message(exc)
     return str(exc)
+
