@@ -1,1 +1,3 @@
-# hospital-system
+# clinport
+
+**An online doctor/patient appointment scheduling portal**
