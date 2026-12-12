@@ -207,18 +207,33 @@ def update_patient_profile(patient_id, name, emergency_contact, insurance_info) 
 
 
 def get_patient_dashboard_data(patient_id) -> dict:
-    patient = _get_patient(patient_id)
+    patient = Patient.query.get(user_id)
+    if not patient:
+        raise ValueError("Patient profile not found.")
+        
     appointments = (Appointment.query.filter_by(patient_id=patient_id)
                     .order_by(Appointment.date_time.desc()).all())
     records = (MedicalRecord.query.filter_by(patient_id=patient_id)
                .order_by(MedicalRecord.created_at.desc()).all())
     prescriptions = (Prescription.query.filter_by(patient_id=patient_id)
                      .order_by(Prescription.date_issued.desc()).all())
-    bills = (BillingStatement.query.filter_by(patient_id=patient_id)
+    bills = (BillingStatement.query.filter_by(patient_id=user_id)
              .order_by(BillingStatement.date.desc()).all())
-    return {"patient": patient, "appointments": appointments, "records": records,
-            "prescriptions": prescriptions, "bills": bills}
+    return {
+    "patient": patient, 
+    "appointments": appointments, 
+    "records": records,
+    "prescriptions": prescriptions,
+    "bills": bills
+    }
 
+# FR-17: billing statement history
+
+def get_bill_detail(bill_id, patient_id):
+    bill = BillingStatement.query.filty_by(bill_id=bill_id, patient_id=patient_id).first()
+    if not bill:
+        raise ValueError("Billing statement not found")
+    return bill
 
 
 # FR-04 / FR-05 / FR-21: search, booking, billing estimate

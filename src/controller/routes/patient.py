@@ -4,7 +4,7 @@ from pydantic import ValidationError
 
 from controller.routes.auth import role_required
 from model.schemas import PatientProfileSchema, error_message
-from model.services import get_patient_dashboard_data, update_patient_profile
+from model.services import get_patient_dashboard_data, update_patient_profile, get_billing_statement_detail
 
 patient_bp = Blueprint("patient", __name__)
 
@@ -39,3 +39,14 @@ def update_profile():
     except (ValidationError, ValueError) as e:
         flash(error_message(e), "danger")
     return redirect(url_for("patient.dashboard"))
+
+
+@patient_bp.route("/patient/bills/<int:bill_id>")
+@role_required("patient")
+def bill_detail(bill_id):
+    try: 
+        bill = get_billing_statement_detail(bill_id, session["user_id"])
+    except ValueError as e:
+        flash(error_message(e), "danger")
+        return redirect(url_for("patient.dashboard"))
+    return render_template("bills.html", bill=bill)

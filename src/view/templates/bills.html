@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Billing Statement #{{ bill.bill_id }} - Clinic Portal{% endblock %}
+{% block content %}
+<section class="card-clinic">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="page-title mb-0">Billing Statement #{{ bill.bill_id }}</h1>
+    <span class="status-badge status-{{ bill.status|lower }}">{{ bill.status }}</span>
+  </div>
+  <p><strong>Issued Date:</strong> {{ bill.date.strftime('%d %b %Y, %H:%M') }}</p>
+
+  <hr>
+  <h4>Patient Information</h4>
+  <p><strong>Name:</strong> {{ bill.patient.name }}</p>
+  <p><strong>Insurance:</strong> {{ bill.patient.insurance_info or "Self-Pay (None on file)" }}</p>
+
+  {% if bill.appointment %}
+  <hr>
+  <h4>Appointment &amp; Provider Details</h4>
+  <p><strong>Doctor:</strong> {{ bill.appointment.doctor.name }} ({{ bill.appointment.doctor.specialty }})</p>
+  <p><strong>Visit Type:</strong> {{ bill.appointment.type }}</p>
+  <p><strong>Visit Date:</strong> {{ bill.appointment.date_time.strftime('%d %b %Y at %H:%M') }}</p>
+  <p><strong>Appointment Status:</strong> {{ bill.appointment.status|capitalize }}</p>
+  {% endif %}
+
+  <hr>
+  <h4>Charges</h4>
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Description</th>
+          <th class="text-end">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>{{ bill.appointment.type if bill.appointment else "Medical Service" }}</td>
+          <td class="text-end">${{ "%.2f"|format(bill.amount) }}</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr>
+          <th>Total</th>
+          <th class="text-end">${{ "%.2f"|format(bill.amount) }}</th>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <div class="mt-3 d-flex gap-2">
+    <button class="btn btn-primary" type="button" onclick="window.print()">Print / Save PDF</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('patient.dashboard') }}">Back to Dashboard</a>
+  </div>
+</section>
+{% endblock %}

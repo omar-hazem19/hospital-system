@@ -84,16 +84,33 @@
   <h2>Billing statements</h2>
   {% if bills %}
   <div class="table-responsive">
-    <table class="table">
-      <thead><tr><th>Date</th><th>Amount</th><th>Status</th></tr></thead>
+    <table class="table align-middle">
+      <thead>
+	      <tr>
+		  <th>Statement #</th>
+		  <th>Date</th>
+		  <th>Doctor</th>
+		  <th>Status</th>
+		  <th>Amount</th>
+		  <th>Action</th>
+	      </tr>
+      </thead>
       <tbody>
       {% for bill in bills %}
         <tr>
-          <td>{{ bill.date.strftime('%d %b %Y') }}</td>
-          <td>${{ '%.2f'|format(bill.amount) }}</td>
-          <td><span class="status-badge status-{{ bill.status|lower }}">{{ bill.status }}</span></td>
-        </tr>
-      {% endfor %}
+        <td>#{{ bill.bill_id }}</td>
+        <td>{{ bill.date.strftime('%d %b %Y') }}</td>
+        <td>{{ bill.appointment.doctor.name if bill.appointment else 'Clinic Visit' }}</td>
+        <td><span class="status-badge status-{{ bill.status|lower }}">{{ bill.status }}</span></td>
+        <td>${{ '%.2f'|format(bill.amount) }}</td>
+        <td>
+           <a class="btn btn-sm btn-outline-primary"
+              href="{{ url_for('patient.bill_detail', bill_id=bill.bill_id) }}">
+             View Statement
+           </a>
+         </td>
+        </tr> 
+       {% endfor %}
       </tbody>
     </table>
   </div>
