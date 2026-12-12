@@ -18,8 +18,11 @@ class User(db.Model):
     user_id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(120), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
+    
     # 'patient' | 'doctor' | 'front_desk' | 'admin'
     role = db.Column(db.String(20), nullable=False)
+
+    # 'active' | 'deactivated'
     status = db.Column(db.String(20), nullable=False, default="active")
 
     def set_password(self, raw):
@@ -135,3 +138,19 @@ class BillingStatement(db.Model):
 
     patient = db.relationship("Patient", backref="bills")
     appointment = db.relationship("Appointment", backref="bills")
+
+
+class AuditLog(db.Model):
+    """FR-13: who viewed / modified / exported patient medical records."""
+    __tablename__ = "audit_log"
+
+    log_id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.user_id"), nullable=False)
+    # 'VIEW' | 'CREATE' | 'MODIFY' | 'EXPORT'
+    action = db.Column(db.String(50), nullable=False)
+    # 'MedicalRecord' | 'Prescription'
+    record_type = db.Column(db.String(50), nullable=False)
+    record_id = db.Column(db.Integer, nullable=True)
+    timestamp = db.Column(db.DateTime, default=_now)
+
+    user = db.relationship("User")

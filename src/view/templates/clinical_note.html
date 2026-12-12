@@ -10,6 +10,7 @@
     <dt class="col-sm-4">Emergency contact</dt><dd class="col-sm-8">{{ patient.emergency_contact or 'Not provided' }}</dd>
     <dt class="col-sm-4">Insurance information</dt><dd class="col-sm-8">{{ patient.insurance_info or 'Not provided' }}</dd>
   </dl>
+  <a class="btn btn-outline-primary btn-sm mt-3" href="/clinical/patient/{{ patient.patient_id }}/export">Export Patient Records (CSV)</a>
 </section>
 
 {% if appointment %}

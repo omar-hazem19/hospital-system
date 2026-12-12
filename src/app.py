@@ -7,6 +7,7 @@ from src.controller.routes.auth import auth_bp
 from src.controller.routes.clinical import clinical_bp
 from src.controller.routes.doctor import doctor_bp
 from src.controller.routes.patient import patient_bp
+from src.controller.routes.admin import admin_bp  
 from src.model.database import db, init_db, seed_data
 
 app = Flask(__name__, template_folder="view/templates", static_folder="view/static")
@@ -17,7 +18,7 @@ init_db(app)
 with app.app_context():
     seed_data()
 
-for blueprint in (auth_bp, patient_bp, doctor_bp, appointment_bp, clinical_bp):
+for blueprint in (auth_bp, patient_bp, doctor_bp, appointment_bp, clinical_bp, admin_bp):
     app.register_blueprint(blueprint)
 
 

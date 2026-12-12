@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard - Clinic Portal{% endblock %}
+{% block content %}
+<h1 class="page-title">Admin dashboard</h1>
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link active" id="users-tab" data-bs-toggle="tab" data-bs-target="#users" type="button" role="tab">Users &amp; Roles</button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" id="schedule-tab" data-bs-toggle="tab" data-bs-target="#schedule" type="button" role="tab">Master Schedule</button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" id="audit-tab" data-bs-toggle="tab" data-bs-target="#audit" type="button" role="tab">Audit Logs</button>
+  </li>
+</ul>
+
+<div class="tab-content">
+
+  {# ===== FR-14: User & Role Management ===== #}
+  <div class="tab-pane fade show active" id="users" role="tabpanel">
+    <section class="card-clinic">
+      <h2>Create account</h2>
+      <form class="row g-2" method="post" action="/admin/users/create">
+        <div class="col-md-4">
+          <label class="form-label" for="new_name">Name</label>
+          <input class="form-control" type="text" id="new_name" name="name" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="new_email">Email</label>
+          <input class="form-control" type="email" id="new_email" name="email" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="new_password">Password</label>
+          <input class="form-control" type="password" id="new_password" name="password" minlength="8" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="new_role">Role</label>
+          <select class="form-select" id="new_role" name="role" required>
+            {% for r in roles %}<option value="{{ r }}">{{ r|replace('_', ' ')|capitalize }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="new_specialty">Specialty</label>
+          <input class="form-control" type="text" id="new_specialty" name="specialty" placeholder="Doctors only">
+        </div>
+        <div class="col-md-4 d-flex align-items-end">
+          <button class="btn btn-primary" type="submit">Create account</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card-clinic">
+      <h2>All users</h2>
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead><tr><th>ID</th><th>Email</th><th>Role</th><th>Status</th><th>Change role / status</th></tr></thead>
+          <tbody>
+          {% for u in users %}
+            {% set is_me = (u.user_id == session.get('user_id')) %}
+            <tr>
+              <td>{{ u.user_id }}</td>
+              <td>{{ u.email }}{% if is_me %} <span class="muted">(you)</span>{% endif %}</td>
+              <td>{{ u.role|replace('_', ' ')|capitalize }}</td>
+              <td>
+                <span class="badge {{ 'text-bg-success' if u.status == 'active' else 'text-bg-secondary' }}">{{ u.status|capitalize }}</span>
+              </td>
+              <td>
+                <form class="d-flex gap-2" method="post" action="/admin/users/{{ u.user_id }}/update">
+                  <select class="form-select form-select-sm" name="role" aria-label="Role" {{ 'disabled' if is_me }}>
+                    {% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == u.role }}>{{ r|replace('_', ' ')|capitalize }}</option>{% endfor %}
+                  </select>
+                  <select class="form-select form-select-sm" name="status" aria-label="Status" {{ 'disabled' if is_me }}>
+                    {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if s == u.status }}>{{ s|capitalize }}</option>{% endfor %}
+                  </select>
+                  <button class="btn btn-sm btn-primary" type="submit" {{ 'disabled' if is_me }}>Save</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  {# ===== FR-15: Clinic-Wide Master Schedule ===== #}
+  <div class="tab-pane fade" id="schedule" role="tabpanel">
+    <section class="card-clinic">
+      <h2>Doctor schedules</h2>
+      <p class="muted">Edit any doctor's hours. Format: <code>09:00-17:00</code>, breaks <code>13:00-14:00</code>, days <code>Friday,Saturday</code>.</p>
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead>
+            <tr><th>Doctor</th><th>Live status</th><th>Working hours</th><th>Break times</th><th>Unavailable days</th><th></th></tr>
+          </thead>
+          <tbody>
+          {% for d in doctors %}
+            {% set s = d.schedule %}
+            <tr>
+              <td>{{ d.name }}<br><span class="muted">{{ d.specialty }}</span></td>
+              <td>{{ d.live_status }}</td>
+              <td><input class="form-control form-control-sm" type="text" name="working_hours" form="override-{{ d.doctor_id }}" value="{{ s.working_hours if s else '' }}" required></td>
+              <td><input class="form-control form-control-sm" type="text" name="break_times" form="override-{{ d.doctor_id }}" value="{{ s.break_times if s else '' }}"></td>
+              <td><input class="form-control form-control-sm" type="text" name="unavailable_days" form="override-{{ d.doctor_id }}" value="{{ s.unavailable_days if s else '' }}"></td>
+              <td>
+                <form id="override-{{ d.doctor_id }}" method="post" action="/admin/schedules/override">
+                  <input type="hidden" name="doctor_id" value="{{ d.doctor_id }}">
+                  <button class="btn btn-sm btn-primary" type="submit">Override</button>
+                </form>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="muted">No doctors yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card-clinic">
+      <h2>Upcoming appointments (all doctors)</h2>
+      {% if appointments %}
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead><tr><th>Date &amp; time</th><th>Doctor</th><th>Patient</th><th>Type</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+          {% for appt in appointments %}
+            <tr>
+              <td>{{ appt.date_time.strftime('%a %d %b %Y, %H:%M') }}</td>
+              <td>{{ appt.doctor.name }}</td>
+              <td>{{ appt.patient.name }}</td>
+              <td>{{ appt.type }}</td>
+              <td>
+                <span class="status-badge status-{{ appt.status }}">{{ appt.status|capitalize }}</span>
+                {% if appt.appointment_id in conflicts %}<span class="badge text-bg-danger ms-1">Conflict</span>{% endif %}
+              </td>
+              <td>
+                <form method="post" action="/admin/appointments/{{ appt.appointment_id }}/cancel"
+                      onsubmit="return confirm('Cancel this appointment?');">
+                  <button class="btn btn-sm btn-outline-danger" type="submit">Cancel / Resolve Conflict</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="mb-0 muted">No upcoming pending or accepted appointments.</p>{% endif %}
+    </section>
+  </div>
+
+  {# ===== FR-13: Medical Record Audit Logs ===== #}
+  <div class="tab-pane fade" id="audit" role="tabpanel">
+    <section class="card-clinic">
+      <h2>Medical record audit logs</h2>
+      <div class="btn-group mb-3" role="group" aria-label="Filter by action">
+        <a class="btn btn-sm {{ 'btn-primary' if not selected_action else 'btn-outline-primary' }}" href="/admin/dashboard?action=#audit">All</a>
+        {% for a in ('VIEW', 'MODIFY', 'EXPORT') %}
+          <a class="btn btn-sm {{ 'btn-primary' if selected_action == a else 'btn-outline-primary' }}" href="/admin/dashboard?action={{ a }}#audit">{{ a }}</a>
+        {% endfor %}
+      </div>
+      {% if logs %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle">
+          <thead><tr><th>Timestamp</th><th>User</th><th>Action</th><th>Record type</th><th>Record ID</th></tr></thead>
+          <tbody>
+          {% for log in logs %}
+            <tr>
+              <td>{{ log.timestamp.strftime('%d %b %Y %H:%M:%S') }}</td>
+              <td>{{ log.user.email }}</td>
+              <td>{{ log.action }}</td>
+              <td>{{ log.record_type }}</td>
+              <td>{{ log.record_id if log.record_id is not none else '-' }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted mb-0">Showing the latest {{ logs|length }} entries.</p>
+      {% else %}<p class="mb-0 muted">No audit entries match this filter.</p>{% endif %}
+    </section>
+  </div>
+</div>
+
+<script>
+  // Re-open the tab named in the URL (#users / #schedule / #audit) after a redirect.
+  document.addEventListener('DOMContentLoaded', function () {
+    var h = window.location.hash;
+    if (!h) return;
+    var btn = document.querySelector('[data-bs-target="' + h + '"]');
+    if (btn) { new bootstrap.Tab(btn).show(); }
+  });
+</script>
+{% endblock %}

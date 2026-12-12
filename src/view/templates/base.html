@@ -34,10 +34,13 @@
             {% elif role == 'doctor' %}
               <li class="nav-item"><a class="nav-link" href="/doctor/dashboard">Doctor Workspace</a></li>
             {% elif role in ('front_desk', 'admin') %}
+              {% if role == 'admin' %}
+                <li class="nav-item"><a class="nav-link {{ 'active' if request.path.startswith('/admin') }}" href="/admin/dashboard">Admin Dashboard</a></li>
+              {% endif %}
               <li class="nav-item"><a class="nav-link" href="/frontdesk/book">Front Desk Booking</a></li>
             {% endif %}
             <li class="nav-item"><a class="nav-link" href="/logout">Logout</a></li>
-          {% endif %}
+            {% endif %}
         </ul>
       </div>
     </div>
