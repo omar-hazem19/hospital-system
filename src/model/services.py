@@ -217,7 +217,8 @@ def get_patient_dashboard_data(patient_id) -> dict:
     bills = (BillingStatement.query.filter_by(patient_id=patient_id)
              .order_by(BillingStatement.date.desc()).all())
     return {"patient": patient, "appointments": appointments, "records": records,
-            "prescriptions": prescriptions, "bills": bills}
+            "prescriptions": prescriptions, "bills": bills,"care_plans": get_patient_care_plans(patient_id),
+        "doctors": search_doctors(),}
 
 
 
@@ -331,7 +332,7 @@ def get_doctor_workspace_data(doctor_id) -> dict:
                .filter_by(doctor_id=doctor_id, status="pending")
                .order_by(Appointment.date_time).all())
     return {"doctor": doctor, "schedule": doctor.schedule,
-            "appointments": appointments, "pending_requests": pending}
+            "appointments": appointments, "pending_requests": pending,"care_plans": get_doctor_care_plans(doctor_id),}
 
 
 def update_doctor_schedule(doctor_id, working_hours, break_times, unavailable_days) -> DoctorSchedule:
@@ -452,5 +453,61 @@ def frontdesk_book_appointment(patient_email, patient_name, doctor_id, date_time
     except Exception:
         db.session.rollback()
         raise
+def _clean_dates(text):
+    return ", ".join(part.strip() for part in text.split(",") if part.strip())
+
+
+def create_care_plan(patient_id, doctor_id, title, appointment_dates, notes=None):
+    if db.session.get(Doctor, doctor_id) is None:
+        raise ValueError("Selected doctor not found.")
+    dates = _clean_dates(appointment_dates)
+    if not dates:
+        raise ValueError("Please enter at least one appointment date.")
+
+    plan = CarePlan(patient_id=patient_id, doctor_id=doctor_id, title=title.strip(),
+                    appointment_dates=dates, notes=notes.strip() if notes else None,
+                    status="pending")
+    db.session.add(plan)
+    db.session.commit()
+    return plan
+
+
+def get_patient_care_plans(patient_id):
+    return (db.session.query(CarePlan).filter_by(patient_id=patient_id)
+            .order_by(CarePlan.created_at.desc()).all())
+
+
+def get_doctor_care_plans(doctor_id):
+    return (db.session.query(CarePlan).filter_by(doctor_id=doctor_id)
+            .order_by(CarePlan.created_at.desc()).all())
+
+
+def _get_own_plan(plan_id, doctor_id):
+    plan = db.session.get(CarePlan, plan_id)
+    if plan is None or plan.doctor_id != doctor_id:
+        raise ValueError("Unauthorized or plan not found.")
+    return plan
+
+
+def doctor_update_care_plan(plan_id, doctor_id, title, appointment_dates, notes=None):
+    plan = _get_own_plan(plan_id, doctor_id)
+    dates = _clean_dates(appointment_dates)
+    if not dates:
+        raise ValueError("Please enter at least one appointment date.")
+    plan.title = title.strip()
+    plan.appointment_dates = dates
+    plan.notes = notes.strip() if notes else None
+    plan.status = "edited"
+    db.session.commit()
+    return plan
+
+
+def doctor_reject_care_plan(plan_id, doctor_id, reason=None):
+    plan = _get_own_plan(plan_id, doctor_id)
+    plan.status = "rejected"
+    if reason and reason.strip():
+        plan.notes = (plan.notes or "") + f"\n[Rejected]: {reason.strip()}"
+    db.session.commit()
+    return plan
 
 

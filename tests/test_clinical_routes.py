@@ -1,7 +1,8 @@
 """Controller-level tests for clinical records and doctor profile routes."""
 import unittest
 
-from base import ClinicTestCase, VALID_RECORD, VALID_PROFILE, db, Prescription
+    from .base import ClinicTestCase, VALID_RECORD, VALID_PROFILE, db, Prescription
+    from base import ClinicTestCase, VALID_RECORD, VALID_PROFILE, db, Prescription
 
 
 class ClinicalRoutesTest(ClinicTestCase):
@@ -114,5 +115,5 @@ class ClinicalRoutesTest(ClinicTestCase):
         self.assertIn("/login", response.headers["Location"])
 
 
-if _name_ == "_main_":
+if __name__ == "__main__":
     unittest.main()

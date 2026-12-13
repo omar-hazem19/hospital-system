@@ -349,5 +349,5 @@ class ClinicalServiceTest(ClinicTestCase):
             get_patient_chart(9999)
 
 
-if _name_ == "_main_":
+if __name__ == "__main__":
     unittest.main()

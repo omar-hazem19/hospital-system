@@ -93,5 +93,5 @@ class ClinicalViewsTest(ClinicTestCase):
         self.assertIn("About the clinic", response.get_data(as_text=True))
 
 
-if _name_ == "_main_":
+if __name__ == "__main__":
     unittest.main()

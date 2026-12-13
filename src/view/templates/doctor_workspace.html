@@ -119,4 +119,50 @@
     </section>
   </div>
 </div>
+<section class="card mb-4">
+  <div class="card-body">
+    <h2 class="h4">Patient Care Plans</h2>
+
+    {% for plan in care_plans %}
+      <div class="border rounded p-3 mb-4">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <strong>{{ plan.patient.name }}</strong>
+            <span class="text-muted">&middot; sent {{ plan.created_at.strftime('%d %b %Y') }}</span>
+          </div>
+          {% if plan.status == 'pending' %}
+            <span class="badge bg-warning text-dark">Pending review</span>
+          {% elif plan.status == 'edited' %}
+            <span class="badge bg-success">Approved (edited)</span>
+          {% else %}
+            <span class="badge bg-danger">Rejected</span>
+          {% endif %}
+        </div>
+
+        <form method="post" action="/doctor/care-plans/{{ plan.plan_id }}/edit" class="mb-3">
+          <label class="form-label fw-bold" for="t-{{ plan.plan_id }}">Title</label>
+          <input type="text" class="form-control mb-2" id="t-{{ plan.plan_id }}" name="title"
+                 value="{{ plan.title }}" minlength="3" maxlength="150" required>
+
+          <label class="form-label fw-bold" for="d-{{ plan.plan_id }}">Appointment dates (comma separated)</label>
+          <input type="text" class="form-control mb-2" id="d-{{ plan.plan_id }}" name="appointment_dates"
+                 value="{{ plan.appointment_dates }}" required>
+
+          <label class="form-label fw-bold" for="n-{{ plan.plan_id }}">Notes</label>
+          <textarea class="form-control mb-2" id="n-{{ plan.plan_id }}" name="notes" rows="3">{{ plan.notes or '' }}</textarea>
+
+          <button type="submit" class="btn btn-success">Save / Approve Changes</button>
+        </form>
+
+        <form method="post" action="/doctor/care-plans/{{ plan.plan_id }}/reject" class="d-flex gap-2">
+          <input type="text" class="form-control" name="reason" aria-label="Rejection reason"
+                 placeholder="Optional rejection reason">
+          <button type="submit" class="btn btn-outline-danger text-nowrap">Reject Plan</button>
+        </form>
+      </div>
+    {% else %}
+      <p class="text-muted fst-italic">No care plans have been sent to you yet.</p>
+    {% endfor %}
+  </div>
+</section>
 {% endblock %}

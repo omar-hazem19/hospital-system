@@ -58,3 +58,29 @@ def update_profile():
     except (ValidationError, ValueError) as e:
         flash(error_message(e), "danger")
     return redirect(url_for("doctor.dashboard"))
+@doctor_bp.route("/doctor/care-plans/<int:plan_id>/edit", methods=["POST"])
+@role_required("doctor")
+def edit_care_plan(plan_id):
+    try:
+        data = UpdateCarePlanSchema(**request.form.to_dict())
+        doctor_update_care_plan(plan_id, session["user_id"], data.title,
+                                data.appointment_dates, data.notes)
+    except ValidationError as err:
+        flash(first_error(err), "danger")
+    except ValueError as err:
+        flash(str(err), "danger")
+    else:
+        flash("Care plan updated and approved.", "success")
+    return redirect("/doctor/dashboard")
+
+
+@doctor_bp.route("/doctor/care-plans/<int:plan_id>/reject", methods=["POST"])
+@role_required("doctor")
+def reject_care_plan(plan_id):
+    try:
+        doctor_reject_care_plan(plan_id, session["user_id"], request.form.get("reason"))
+    except ValueError as err:
+        flash(str(err), "danger")
+    else:
+        flash("Care plan rejected.", "warning")
+    return redirect("/doctor/dashboard")

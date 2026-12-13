@@ -135,3 +135,16 @@ class BillingStatement(db.Model):
 
     patient = db.relationship("Patient", backref="bills")
     appointment = db.relationship("Appointment", backref="bills")
+class CarePlan(db.Model):
+    _tablename_ = "care_plan"
+    plan_id = db.Column(db.Integer, primary_key=True)
+    patient_id = db.Column(db.Integer, db.ForeignKey("patient.patient_id"), nullable=False)
+    doctor_id = db.Column(db.Integer, db.ForeignKey("doctor.doctor_id"), nullable=False)
+    title = db.Column(db.String(150), nullable=False)
+    appointment_dates = db.Column(db.Text, nullable=False)   # "2026-12-18 10:00, 2026-12-25 10:00"
+    notes = db.Column(db.Text, nullable=True)
+    status = db.Column(db.String(30), nullable=False, default="pending")  # pending | edited | rejected
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    patient = db.relationship("Patient")
+    doctor = db.relationship("Doctor")

@@ -99,3 +99,32 @@ def error_message(exc: Exception) -> str:
     if isinstance(exc, ValidationError):
         return first_error_message(exc)
     return str(exc)
+def _check_dates(value):
+    if not [part for part in value.split(",") if part.strip()]:
+        raise ValueError("Please enter at least one appointment date.")
+    return value
+
+
+class CreateCarePlanSchema(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    doctor_id: int
+    title: str = Field(min_length=3, max_length=150)
+    appointment_dates: str
+    notes: str | None = None
+
+    @field_validator("appointment_dates")
+    @classmethod
+    def at_least_one_date(cls, value):
+        return _check_dates(value)
+
+
+class UpdateCarePlanSchema(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    title: str = Field(min_length=3, max_length=150)
+    appointment_dates: str
+    notes: str | None = None
+
+    @field_validator("appointment_dates")
+    @classmethod
+    def at_least_one_date(cls, value):
+        return _check_dates(value)
