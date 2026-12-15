@@ -120,4 +120,69 @@
     <div class="col-12"><button class="btn btn-primary" type="submit">Save profile</button></div>
   </form>
 </section>
+<section class="card mb-4">
+  <div class="card-body">
+    <h2 class="h4">My Care Plans</h2>
+
+    <form method="post" action="/patient/care-plans/create" class="mb-4">
+      <label for="plan-doctor" class="form-label fw-bold">Doctor</label>
+      <select class="form-select form-select-lg mb-3" id="plan-doctor" name="doctor_id" required>
+        <option value="">Choose a doctor</option>
+        {% for d in doctors %}
+          <option value="{{ d.doctor_id }}">Dr. {{ d.name }} &mdash; {{ d.specialty }}</option>
+        {% endfor %}
+      </select>
+
+      <label for="plan-title" class="form-label fw-bold">Plan title</label>
+      <input type="text" class="form-control form-control-lg mb-3" id="plan-title" name="title"
+             placeholder="e.g., 4-Week Physiotherapy Follow-up" minlength="3" maxlength="150" required>
+
+      <label for="plan-dates" class="form-label fw-bold">Proposed appointment dates</label>
+      <input type="text" class="form-control form-control-lg mb-2" id="plan-dates" name="appointment_dates"
+             placeholder="e.g., 2026-12-18 10:00, 2026-12-25 10:00" required>
+      <div class="input-group mb-3">
+        <input type="datetime-local" class="form-control form-control-lg" id="plan-date-picker" step="1800"
+               aria-label="Pick a date and time to add">
+        <button type="button" class="btn btn-outline-primary" onclick="addPlanDate()">Add this date</button>
+      </div>
+
+      <label for="plan-notes" class="form-label fw-bold">Notes (optional)</label>
+      <textarea class="form-control mb-3" id="plan-notes" name="notes" rows="2"
+                placeholder="Optional goals or notes for your doctor"></textarea>
+
+      <button type="submit" class="btn btn-primary btn-lg">Submit Care Plan</button>
+    </form>
+
+    <script>
+      function addPlanDate() {
+        var picker = document.getElementById("plan-date-picker");
+        var box = document.getElementById("plan-dates");
+        if (!picker.value) { return; }
+        var value = picker.value.replace("T", " ");
+        box.value = box.value ? box.value + ", " + value : value;
+        picker.value = "";
+      }
+    </script>
+
+    {% for plan in care_plans %}
+      <div class="border rounded p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <h3 class="h5 mb-1">{{ plan.title }}</h3>
+          {% if plan.status == 'pending' %}
+            <span class="badge bg-warning text-dark">Pending review</span>
+          {% elif plan.status == 'edited' %}
+            <span class="badge bg-success">Approved by doctor</span>
+          {% else %}
+            <span class="badge bg-danger">Rejected</span>
+          {% endif %}
+        </div>
+        <p class="mb-1"><strong>Doctor:</strong> Dr. {{ plan.doctor.name }}</p>
+        <p class="mb-1"><strong>Dates:</strong> {{ plan.appointment_dates }}</p>
+        <p class="mb-0" style="white-space: pre-line;"><strong>Notes:</strong> {{ plan.notes or '-' }}</p>
+      </div>
+    {% else %}
+      <p class="text-muted fst-italic">You have no care plans yet.</p>
+    {% endfor %}
+  </div>
+</section>
 {% endblock %}
