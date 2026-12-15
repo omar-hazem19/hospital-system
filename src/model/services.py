@@ -1,12 +1,13 @@
-"""Business logic for the Doctor Appointment & Patient Portal.
-"""
+import csv
+import io
 import secrets
 from datetime import datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.orm import joinedload
 
-from model.database import db
-from model.models import (Appointment, BillingStatement, Doctor,
+from src.model.database import db
+from src.model.models import (Appointment, AuditLog, BillingStatement, Doctor,
                           DoctorSchedule, MedicalRecord, Patient,
                           Prescription, User)
 
@@ -20,6 +21,11 @@ LIVE_STATUSES = ("Available", "In Consultation", "Offline")
 ACTIVE_STATUSES = ("pending", "accepted")   # statuses that occupy a time slot
 DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday",
              "Friday", "Saturday", "Sunday")
+
+AUDIT_ACTIONS = ("VIEW", "CREATE", "MODIFY", "EXPORT")
+ROLES = ("patient", "doctor", "front_desk", "admin")
+USER_STATUSES = ("active", "deactivated")
+DEFAULT_SPECIALTY = "General Practice"
 
 
 
@@ -190,11 +196,20 @@ def register_patient(name, email, password) -> User:
 
 
 def authenticate_user(email, password) -> User | None:
-    """Return the User if credentials are right and the account is active."""
+    """Return the User if credentials are right and the account is active.
+    A deactivated account raises ValueError (only after the password is correct,
+    so the message does not reveal which emails exist)."""
     user = User.query.filter_by(email=(email or "").strip().lower()).first()
-    if user is not None and user.status == "active" and user.check_password(password or ""):
-        return user
-    return None
+    if user is None or not user.check_password(password or ""):
+        return None
+    if user.status != "active":
+        raise ValueError("Account is deactivated. Contact clinic admin.")
+    return user
+
+
+def get_user(user_id) -> User | None:
+    """Used by the access decorators to re-check status/role on each request."""
+    return db.session.get(User, user_id) if user_id else None
 
 
 def update_patient_profile(patient_id, name, emergency_contact, insurance_info) -> Patient:
@@ -511,3 +526,165 @@ def doctor_reject_care_plan(plan_id, doctor_id, reason=None):
     return plan
 
 
+# FR-13: audit logs
+
+def log_audit_event(user_id: int, action: str, record_type: str,
+                    record_id: int | None = None) -> None:
+    db.session.add(AuditLog(user_id=user_id, action=action, record_type=record_type,
+                            record_id=record_id, timestamp=datetime.now()))
+    _commit()
+
+
+def get_audit_logs(action_filter: str | None = None) -> list[AuditLog]:
+    """Newest first. An unknown/empty filter means 'All'. Capped at 200 rows."""
+    q = AuditLog.query.options(joinedload(AuditLog.user))
+    if action_filter in AUDIT_ACTIONS:
+        q = q.filter(AuditLog.action == action_filter)
+    return q.order_by(AuditLog.timestamp.desc(), AuditLog.log_id.desc()).limit(200).all()
+
+
+def _csv_safe(value) -> str:
+    """Stop spreadsheet formula injection from free-text clinical notes."""
+    text = "" if value is None else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def export_patient_records_csv(patient_id: int, actor_user_id: int) -> str:
+    chart = get_patient_chart(patient_id)  # raises ValueError if patient is unknown
+    patient = chart["patient"]
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["Patient", "Entry Type", "Date", "Doctor", "Diagnosis", "Notes / Details"])
+    for rec in chart["records"]:
+        writer.writerow([_csv_safe(patient.name), "Medical record",
+                         rec.created_at.strftime("%Y-%m-%d %H:%M"),
+                         _csv_safe(rec.doctor.name), _csv_safe(rec.diagnosis),
+                         _csv_safe(rec.clinical_notes)])
+    for rx in chart["prescriptions"]:
+        writer.writerow([_csv_safe(patient.name), "Prescription",
+                         rx.date_issued.strftime("%Y-%m-%d %H:%M"),
+                         _csv_safe(rx.doctor.name), "", _csv_safe(rx.details)])
+
+    log_audit_event(actor_user_id, "EXPORT", "MedicalRecord", patient_id)
+    return buffer.getvalue()
+
+
+# FR-14: admin user & role management
+
+def get_all_users() -> list[User]:
+    return User.query.order_by(User.user_id).all()
+
+
+def _add_profile(user, role, name, specialty=None):
+    """Create the Patient / Doctor (+ default schedule) row for this role if missing."""
+    if role == "patient" and db.session.get(Patient, user.user_id) is None:
+        db.session.add(Patient(patient_id=user.user_id, name=name,
+                               emergency_contact="", insurance_info=""))
+    elif role == "doctor":
+        if db.session.get(Doctor, user.user_id) is None:
+            db.session.add(Doctor(doctor_id=user.user_id, name=name,
+                                  specialty=specialty or DEFAULT_SPECIALTY,
+                                  alma_mater="", live_status="Available",
+                                  consultation_fee=100.0))
+            db.session.flush()
+        if DoctorSchedule.query.filter_by(doctor_id=user.user_id).first() is None:
+            db.session.add(DoctorSchedule(doctor_id=user.user_id,
+                                          working_hours="09:00-17:00",
+                                          break_times="13:00-14:00",
+                                          unavailable_days="Friday"))
+
+
+def admin_create_user(name, email, password, role, specialty=None) -> User:
+    name = _required(name, "Name")
+    email = _required(email, "Email").lower()
+    if len(password or "") < 8 or not (password or "").strip():
+        raise ValueError("Password must be at least 8 characters long.")
+    if role not in ROLES:
+        raise ValueError("Please choose a valid role.")
+    if User.query.filter_by(email=email).first() is not None:
+        raise ValueError("An account with this email already exists.")
+
+    user = User(email=email, role=role, status="active")
+    user.set_password(password)
+    try:
+        db.session.add(user)
+        db.session.flush()  # get user.user_id for the profile rows
+        _add_profile(user, role, name, (specialty or "").strip() or None)
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise ValueError("An account with this email already exists.")
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise ValueError("We could not create the account. Please try again.")
+    return user
+
+
+def admin_update_user(user_id: int, role: str, status: str, acting_user_id: int) -> User:
+    if role not in ROLES:
+        raise ValueError("Please choose a valid role.")
+    if status not in USER_STATUSES:
+        raise ValueError("Status must be active or deactivated.")
+    user = db.session.get(User, user_id)
+    if user is None:
+        raise ValueError("That user could not be found.")
+    if user_id == acting_user_id and (status != "active" or role != user.role):
+        raise ValueError("You cannot deactivate your own account or change your own role.")
+
+    user.role = role
+    user.status = status
+    _add_profile(user, role, user.email.split("@")[0])  # basic profile if it is missing
+    _commit()
+    return user
+
+
+# FR-15: clinic-wide master schedule
+
+def _conflicting_appointment_ids(appointments) -> set[int]:
+    """Ids of appointments that break their doctor's CURRENT schedule or double-book."""
+    ids, seen = set(), {}
+    for a in appointments:
+        key = (a.doctor_id, a.date_time)
+        if key in seen:
+            ids.update((a.appointment_id, seen[key]))
+        seen[key] = a.appointment_id
+
+        sched = a.doctor.schedule
+        if sched is None or not (sched.working_hours or "").strip():
+            ids.add(a.appointment_id)
+            continue
+        try:
+            end = a.date_time + timedelta(minutes=SLOT_MINUTES)
+            open_t, close_t = _parse_range(sched.working_hours)
+            outside = (end.date() != a.date_time.date()
+                       or not (open_t <= a.date_time.time() and end.time() <= close_t))
+            off_day = DAY_NAMES[a.date_time.weekday()] in _parse_days(sched.unavailable_days)
+            on_break = any(a.date_time.time() < b_end and end.time() > b_start
+                           for b_start, b_end in _parse_ranges(sched.break_times))
+        except ValueError:
+            continue  # unreadable stored schedule text: do not flag
+        if outside or off_day or on_break:
+            ids.add(a.appointment_id)
+    return ids
+
+
+def get_master_schedule_data() -> dict:
+    doctors = Doctor.query.order_by(Doctor.name).all()
+    appointments = (Appointment.query
+                    .filter(Appointment.status.in_(ACTIVE_STATUSES),
+                            Appointment.date_time >= datetime.now())
+                    .order_by(Appointment.date_time).all())
+    return {"doctors": doctors, "appointments": appointments,
+            "conflicts": _conflicting_appointment_ids(appointments)}
+
+
+def admin_override_schedule(doctor_id: int, working_hours: str, break_times: str,
+                            unavailable_days: str) -> DoctorSchedule:
+    # Same validation and create-or-update behaviour as the doctor's own form.
+    return update_doctor_schedule(doctor_id, working_hours, break_times, unavailable_days)
+
+
+def admin_cancel_conflicting_appointment(appointment_id: int) -> Appointment:
+    # Reuses cancel_appointment so the estimated bill is cancelled too.
+    return cancel_appointment(appointment_id, None, "admin")
