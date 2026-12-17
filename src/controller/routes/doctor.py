@@ -3,9 +3,10 @@ from flask import Blueprint, flash, redirect, render_template, request, session,
 from pydantic import ValidationError
 
 from src.controller.routes.auth import role_required
-from src.model.schemas import DoctorProfileSchema, ScheduleSchema, error_message
+from src.model.schemas import DoctorProfileSchema, ScheduleSchema, error_message, UpdateCarePlanSchema
 from src.model.services import (get_doctor_workspace_data,
-                            update_doctor_profile, update_doctor_schedule)
+                            update_doctor_profile, update_doctor_schedule,doctor_reject_care_plan,doctor_update_care_plan)
+from src.controller.auth_utils import first_error
 
 doctor_bp = Blueprint("doctor", __name__)
 

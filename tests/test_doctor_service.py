@@ -3,7 +3,7 @@ import unittest
 
 from pydantic import ValidationError
 
-from base import ClinicTestCase, db, MedicalRecord, Prescription
+from tests.base import ClinicTestCase, db, MedicalRecord, Prescription
 
 from src.model.schemas import DoctorProfileSchema, ClinicalRecordSchema
 

@@ -134,7 +134,7 @@ def error_message(exc: Exception) -> str:
     if isinstance(exc, ValidationError):
         return first_error_message(exc)
     return str(exc)
- fatouh/phase-5
+
 def _check_dates(value):
     if not [part for part in value.split(",") if part.strip()]:
         raise ValueError("Please enter at least one appointment date.")
@@ -165,5 +165,3 @@ class UpdateCarePlanSchema(BaseModel):
     def at_least_one_date(cls, value):
         return _check_dates(value)
 
-
- main

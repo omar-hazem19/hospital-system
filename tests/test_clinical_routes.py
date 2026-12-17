@@ -1,8 +1,8 @@
 """Controller-level tests for clinical records and doctor profile routes."""
 import unittest
 
-from .base import ClinicTestCase, VALID_RECORD, VALID_PROFILE, db, Prescription
-from base import ClinicTestCase, VALID_RECORD, VALID_PROFILE, db, Prescription
+from tests.base import ClinicTestCase, VALID_RECORD, VALID_PROFILE, db, Prescription
+from tests.base import ClinicTestCase, VALID_RECORD, VALID_PROFILE, db, Prescription
 
 
 class ClinicalRoutesTest(ClinicTestCase):

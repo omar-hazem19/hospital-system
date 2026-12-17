@@ -9,7 +9,7 @@ from sqlalchemy.orm import joinedload
 from src.model.database import db
 from src.model.models import (Appointment, AuditLog, BillingStatement, Doctor,
                           DoctorSchedule, MedicalRecord, Patient,
-                          Prescription, User)
+                          Prescription, User,CarePlan)
 
 
 # Clinic-wide rules (Design Doc Appendix B, item 2: slot length & pricing).

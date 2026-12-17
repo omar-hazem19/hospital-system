@@ -1,7 +1,7 @@
 """Template-level tests for clinical notes, doctor workspace and public pages."""
 import unittest
 
-from base import ClinicTestCase, VALID_RECORD
+from tests.base import ClinicTestCase, VALID_RECORD
 
 
 class ClinicalViewsTest(ClinicTestCase):

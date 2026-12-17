@@ -1,7 +1,7 @@
 """End-to-end flows using the same HTTP routes as the browser interface."""
 import unittest
 
-from base import ClinicTestCase, VALID_RECORD
+from tests.base import ClinicTestCase, VALID_RECORD
 
 
 class EndToEndTest(ClinicTestCase):
@@ -71,7 +71,7 @@ class EndToEndTest(ClinicTestCase):
         doctor.post(
             "/login",
             data={
-                "email": "dr.sakr@clinic.com",
+                "email": "dr.ahmad@clinic.com",
                 "password": "Doctor123!"
             }
         )
@@ -86,7 +86,7 @@ class EndToEndTest(ClinicTestCase):
         ).get_data(as_text=True)
 
         self.assertIn(VALID_RECORD["diagnosis"], html)
-        self.assertIn("Dr. Khalid Sakr", html)
+        self.assertIn("Dr. Haitham Ahmad", html)
 
     def test_doctor_edits_profile_and_sees_it_in_workspace(self):
         doctor = self.login("dr.ahmad@clinic.com")
@@ -157,7 +157,7 @@ class EndToEndTest(ClinicTestCase):
             VALID_RECORD["prescription_details"],
         )
 
-        self.login("other@example.com")
+        self.login("other@example.com", "Test1234")
 
         html = self.client.get(
             "/patient/dashboard"

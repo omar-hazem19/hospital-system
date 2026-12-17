@@ -7,7 +7,8 @@ db = SQLAlchemy()
 def init_db(app):
     """Attach SQLAlchemy to the Flask app and create any missing tables."""
     db.init_app(app)
-    import model.models  # noqa: F401 - registers tables before create_all()
+    
+    import src.model.models  # noqa: F401 - registers tables before create_all()
 
     with app.app_context():
         db.create_all()
@@ -18,7 +19,7 @@ def seed_data():
 
     Must be called inside an application context.
     """
-    from model.models import Doctor, DoctorSchedule, Patient, User
+    from src.model.models import Doctor, DoctorSchedule, Patient, User
 
     if User.query.first() is not None:
         return
