@@ -69,10 +69,9 @@ class DoctorSchedule(db.Model):
 
     schedule_id = db.Column(db.Integer, primary_key=True)
     doctor_id = db.Column(db.Integer, db.ForeignKey("doctor.doctor_id"), nullable=False)
-    working_hours = db.Column(db.String(50), default="")      # "09:00-17:00"
-    break_times = db.Column(db.String(100), default="")       # "13:00-14:00"
-    unavailable_days = db.Column(db.String(100), default="")  # "Friday,Saturday"
-
+    working_hours = db.Column(db.String(50), default="")   
+    break_times = db.Column(db.String(100), default="")      
+    unavailable_days = db.Column(db.String(100), default="")
     doctor = db.relationship("Doctor", backref="schedules")
 
 
@@ -135,3 +134,20 @@ class BillingStatement(db.Model):
 
     patient = db.relationship("Patient", backref="bills")
     appointment = db.relationship("Appointment", backref="bills")
+
+class Feedback(db.Model):
+    __tablename__ = "feedback"
+
+    feedback_id = db.Column(db.Integer, primary_key=True)
+    patient_id = db.Column(db.Integer, db.ForeignKey("patient.patient_id"), nullable=False)
+    doctor_id = db.Column(db.Integer, db.ForeignKey("doctor.doctor_id"), nullable=False)
+    appointment_id = db.Column(
+        db.Integer, db.ForeignKey("appointment.appointment_id"), unique=True, nullable=False
+    )
+    rating = db.Column(db.Integer, nullable=False)  # 1 to 5
+    comments = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    patient = db.relationship("Patient")
+    doctor = db.relationship("Doctor")
+    appointment = db.relationship("Appointment", back_populates="feedback")

@@ -21,7 +21,7 @@ for blueprint in (auth_bp, patient_bp, doctor_bp, appointment_bp, clinical_bp):
     app.register_blueprint(blueprint)
 
 
-# ----- Public pages ---------------------------------------------------------
+# Public pages
 @app.route("/")
 def home():
     return render_template("home.html")
@@ -32,8 +32,24 @@ def home():
 def about_help():
     return render_template("about_help.html")
 
+# Session inactivity timeout (FR-18)
+@app.before_request
+def check_session_inactivity():
+    if request.endpoint == "static":
+        return
+    if "user_id" in session:
+        now = datetime.utcnow().timestamp()
+        last_activity = session.get("last_activity", now)
+        timeout_seconds = app.config["SESSION_TIMEOUT_MINUTES"] * 60
 
-# ----- Safe error pages (NFR-06: never show stack traces to users) -----------
+    if now - last_activity > timeout_seconds:
+        session.clear()
+        flash("Your session expired due to inactivity. please sign in again", "warning")
+        return redirect(url_for("auth.login"))
+
+    session["last_activity"] = now
+
+# Safe error pages (NFR-06)
 @app.errorhandler(404)
 def not_found(_error):
     if request.path == "/favicon.ico":

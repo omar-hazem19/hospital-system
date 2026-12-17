@@ -1,4 +1,5 @@
 """Registration, login, logout and the role-based access decorators."""
+from datetime import datetime
 from functools import wraps
 
 from flask import (Blueprint, flash, redirect, render_template, request,
@@ -15,7 +16,7 @@ ROLE_HOME = {
     "patient": "patient.dashboard",
     "doctor": "doctor.dashboard",
     "front_desk": "appointment.frontdesk_book",
-    "admin": "appointment.frontdesk_book",  # no admin screens until Phase 5
+    "admin": "appointment.frontdesk_book",
 }
 
 
@@ -79,9 +80,11 @@ def login():
                 flash("Incorrect email or password.", "danger")
             else:
                 session.clear()  # start a fresh session on every login
+                session.permanent = True
                 session["user_id"] = user.user_id
                 session["role"] = user.role
                 session["email"] = user.email
+                session["last_activity"] = datetime.utcnow().timestamp()
                 return redirect(home_for_role(user.role))
     return render_template("login.html")
 
