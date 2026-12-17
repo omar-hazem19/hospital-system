@@ -1,5 +1,4 @@
-"""Pydantic v2 request and response validation schemas.
-"""
+"""Pydantic v2 request and response validation schemas."""
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -64,6 +63,14 @@ class ClinicalRecordSchema(_Base):
         """An empty prescription box means 'no prescription'."""
         return value or None
 
+class FeedbackSchema(_Base):
+    rating: int = field(ge = 1, le = 5)
+    comments: str | None = Field(default = None, max_length = 1000)
+
+    @field_validator("comments")
+    @classmethod
+    def blank_means_none(cls, value):
+        return value or None
 
 def first_error_message(exc: ValidationError) -> str:
     """Turn the first Pydantic error into a short, human-readable sentence."""
