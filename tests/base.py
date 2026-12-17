@@ -18,9 +18,9 @@ if str(SRC_DIR) not in sys.path:
 os.environ["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
 os.environ.setdefault("SECRET_KEY", "test-only-secret")
 
-from app import app
-from model.database import db, seed_data
-from model.models import (
+from src.app import app
+from src.model.database import db, seed_data
+from src.model.models import (
     Appointment, Doctor, MedicalRecord, Patient, Prescription, User,
 )
 

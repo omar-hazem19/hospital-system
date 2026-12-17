@@ -5,9 +5,9 @@ from pydantic import ValidationError
 
 from base import ClinicTestCase, db, MedicalRecord, Prescription
 
-from model.schemas import DoctorProfileSchema, ClinicalRecordSchema
+from src.model.schemas import DoctorProfileSchema, ClinicalRecordSchema
 
-from model.services import (
+from src.model.services import (
     get_appointment_for_doctor,
     get_patient_chart,
     save_clinical_record,
@@ -320,7 +320,7 @@ class ClinicalServiceTest(ClinicTestCase):
         self.assertEqual(len(chart["prescriptions"]), 1)
 
     def test_chart_only_has_this_patients_data(self):
-        from model.services import register_patient
+        from src.model.services import register_patient
 
         register_patient(
             "Other Patient",
