@@ -139,7 +139,7 @@ class EndToEndTest(ClinicTestCase):
         self.assertIn("/login", response.headers["Location"])
 
     def test_patients_only_see_their_own_records(self):
-        from model.services import register_patient, save_clinical_record
+        from src.model.services import register_patient, save_clinical_record
 
         other = register_patient(
             "Other Person",
