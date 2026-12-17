@@ -138,7 +138,6 @@ class BillingStatement(db.Model):
 
     patient = db.relationship("Patient", backref="bills")
     appointment = db.relationship("Appointment", backref="bills")
- fatouh/phase-5
 class CarePlan(db.Model):
     _tablename_ = "care_plan"
     plan_id = db.Column(db.Integer, primary_key=True)
@@ -169,4 +168,4 @@ class AuditLog(db.Model):
     timestamp = db.Column(db.DateTime, default=_now)
 
     user = db.relationship("User")
- main
+
