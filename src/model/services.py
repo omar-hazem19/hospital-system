@@ -229,12 +229,11 @@ def get_patient_dashboard_data(patient_id) -> dict:
 
 # FR-17: billing history
 
-def get_bill_detail(bill_id, patient_id):
-    bill = BillingStatement.query.filty_by(bill_id=bill_id, patient_id=patient_id).first()
-    if not bill:
-        raise ValueError("Billing statement not found")
+def get_patient_billing_detail(bill_id: int, patient_id: int) -> BillingStatement:
+   bill = db.session.get(BillingStatement, bill_id)
+    if bill is None or bill.patient_id != patient_id:
+        raise ValueError("Billing statement not found.")
     return bill
-
 
 # FR-04 / FR-05 / FR-21: search, booking, billing estimate
 
@@ -260,6 +259,33 @@ def get_billing_estimate(doctor_id, appt_type) -> float:
     rate = FOLLOW_UP_RATE if appt_type == "Follow-up" else 1.0
     return round(doctor.consultation_fee * rate, 2)
 
+
+def submit_appointment_feedback(
+    appointment_id: int,
+    patient_id: int,
+    rating: int,
+    comments: str | None = None,
+) -> Feedback:
+    """Allow a patient to submit feedback strictly after appointment completion."""
+    appt = db.session.get(Appointment, appointment_id)
+    if appt is None or appt.patient_id != patient_id:
+        raise ValueError("Appointment not found.")
+    if appt.status != "completed":
+        raise ValueError("Feedback can only be submitted after an appointment is completed.")
+    if Feedback.query.filter_by(appointment_id=appointment_id).first() is not None:
+        raise ValueError("You have already submitted feedback for this appointment.")
+
+    cleaned_comments = comments.strip() if comments and comments.strip() else None
+    feedback = Feedback(
+        patient_id=patient_id,
+        doctor_id=appt.doctor_id,
+        appointment_id=appointment_id,
+        rating=rating,
+        comments=cleaned_comments,
+    )
+    db.session.add(feedback)
+    _commit()
+    return feedback
 
 def book_appointment(patient_id, doctor_id, date_time, appt_type) -> Appointment:
     _check_type(appt_type)
