@@ -4,6 +4,7 @@ Values come from a local ``.env`` file (see ``.env.example``) so that
 passwords and secrets are never committed to Git.
 """
 import os
+from datetime import timedelta
 from urllib.parse import quote_plus
 
 from dotenv import load_dotenv
@@ -27,3 +28,6 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_DATABASE_URI = os.getenv("SQLALCHEMY_DATABASE_URI") or _build_mysql_uri()
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+
+    SESSION_TIMEOUT_MINUTES = int(os.getany("SESSION_TIMEOUT_MINUTES", 15))
+    PERMANENT_SESSION_LIFETIME = timedelta(minutes=SESSION_TIMEOUT_MINUTES)
