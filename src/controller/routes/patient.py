@@ -40,7 +40,7 @@ def update_profile():
         flash(error_message(e), "danger")
     return redirect(url_for("patient.dashboard"))
 
-
+# FR-17
 @patient_bp.route("/patient/bills/<int:bill_id>")
 @role_required("patient")
 def bill_detail(bill_id):

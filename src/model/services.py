@@ -227,7 +227,7 @@ def get_patient_dashboard_data(patient_id) -> dict:
     "bills": bills
     }
 
-# FR-17: billing statement history
+# FR-17: billing history
 
 def get_bill_detail(bill_id, patient_id):
     bill = BillingStatement.query.filty_by(bill_id=bill_id, patient_id=patient_id).first()
