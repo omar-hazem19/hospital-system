@@ -40,13 +40,27 @@ def update_profile():
         flash(error_message(e), "danger")
     return redirect(url_for("patient.dashboard"))
 
-# FR-17
+
 @patient_bp.route("/patient/bills/<int:bill_id>")
 @role_required("patient")
-def bill_detail(bill_id):
+def billing_detail(bill_id):
     try: 
-        bill = get_billing_statement_detail(bill_id, session["user_id"])
+        bill = get_patient_billing_detail(bill_id, session["user_id"])
     except ValueError as e:
         flash(error_message(e), "danger")
         return redirect(url_for("patient.dashboard"))
-    return render_template("bills.html", bill=bill)
+    return render_template("billing_detail.html", bill=bill)
+
+
+@patient_bp.route("/patient/bills/<int:bill_id>")
+@role_required("patient")
+def submit_feedback(appointment_id):
+    try:
+        data = FeedbackSchema.model_validate(request.form.to_dict())
+        submit_Appointment_feedback(
+            appointment_id, session["user_id"], data.rating, data.comments
+        )
+        flash("Your feedback has been submitted.", "success")
+    except (ValidationError, ValueError) as e:
+        flash(error_message(e), "danger")
+    return redirect(url_for("patiet.dashboard"))
