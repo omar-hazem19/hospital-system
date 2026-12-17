@@ -1,5 +1,6 @@
 """Registration, login, logout and the role-based access decorators."""
 from functools import wraps
+from datetime import datetime
 
 from flask import (Blueprint, flash, redirect, render_template, request,
                    session, url_for)
@@ -98,6 +99,7 @@ def login():
                 session["user_id"] = user.user_id
                 session["role"] = user.role
                 session["email"] = user.email
+                session[last_activity] = datetime.utcnow().timestamp()
                 return redirect(home_for_role(user.role))  # admin -> /admin/dashboard
     return render_template("login.html")
 
