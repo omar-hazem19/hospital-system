@@ -29,5 +29,5 @@ class Config:
     SQLALCHEMY_DATABASE_URI = os.getenv("SQLALCHEMY_DATABASE_URI") or _build_mysql_uri()
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
 
-    SESSION_TIMEOUT_MINUTES = int(os.getany("SESSION_TIMEOUT_MINUTES", 15))
+    SESSION_TIMEOUT_MINUTES = int(os.getenv("SESSION_TIMEOUT_MINUTES", 15))
     PERMANENT_SESSION_LIFETIME = timedelta(minutes=SESSION_TIMEOUT_MINUTES)
