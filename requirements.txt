@@ -6,3 +6,4 @@ pydantic[email]>=2.5    # includes email-validator for EmailStr
 python-dotenv>=1.0
 pytest>=8.0             # only needed to run the tests
 pytest-mock>=3.17.0
+pytest-cov>=6.0
