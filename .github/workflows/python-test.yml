@@ -3,9 +3,16 @@ name: Run Flask Tests
 
 on:
   push:
-    branches: ["*"]
+    branches:
+      - main
+
   pull_request:
-    branches: ["*"]
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -35,3 +42,4 @@ jobs:
 
       - name: Build Verification
         run: python -m compileall -q .
+
