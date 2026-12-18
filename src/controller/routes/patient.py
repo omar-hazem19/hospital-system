@@ -3,8 +3,8 @@ from flask import Blueprint, flash, redirect, render_template, request, session,
 from pydantic import ValidationError
 
 from src.controller.routes.auth import role_required
-from src.model.schemas import PatientProfileSchema, error_message,CreateCarePlanSchema
-from src.model.services import get_patient_dashboard_data, update_patient_profile,create_care_plan
+from src.model.schemas import FeedbackSchema, PatientProfileSchema, error_message,CreateCarePlanSchema
+from src.model.services import get_patient_billing_detail, get_patient_dashboard_data, update_patient_profile,create_care_plan
 from src.controller.auth_utils import first_error
 
 patient_bp = Blueprint("patient", __name__)
@@ -40,6 +40,8 @@ def update_profile():
     except (ValidationError, ValueError) as e:
         flash(error_message(e), "danger")
     return redirect(url_for("patient.dashboard"))
+
+
 @patient_bp.route("/patient/care-plans/create", methods=["POST"])
 @role_required("patient")
 def create_plan():
@@ -54,3 +56,28 @@ def create_plan():
     else:
         flash("Care plan submitted to doctor for review.", "success")
     return redirect("/patient/dashboard")
+
+
+@patient_bp.route("/patient/billing/<int:bill_id>")
+@role_required("patient")
+def billing_detail(bill_id):
+    try:
+        bill = get_patient_billing_detail(bill_id, session["user_id"])
+    except ValueError as e:
+        flash(error_message(e), "danger")
+        return redirect(url_for("patient.dashboard"))
+    return render_template("billing_detail.html", bill=bill)
+
+
+@patient_bp.route("/patient/appointments/<int:appointment_id>/feedback", methods=["POST"])
+@role_required("patient")
+def submit_feedback(appointment_id):
+    try:
+        data = FeedbackSchema.model_validate(request.form.to_dict())
+        submit_appointment_feedback(
+            appointment_id, session["user_id"], data.rating, data.comments
+        )
+        flash("Thank you! Your feedback has been submitted.", "success")
+    except (ValidationError, ValueError) as e:
+        flash(error_message(e), "danger")
+    return redirect(url_for("patient.dashboard"))

@@ -27,6 +27,34 @@
                     onsubmit="return confirm('Cancel this appointment?');">
                 <button class="btn btn-outline-danger" type="submit">Cancel</button>
               </form>
+	      {% elif appt.status == 'completed' %}
+              {% if appt.feedback %}
+                <div class="border rounded p-2 bg-light">
+                  <div class="fw-semibold">{{ appt.feedback.rating }}/5 &#9733;</div>
+                  {% if appt.feedback.comments %}
+                    <small class="text-muted d-block mt-1">{{ appt.feedback.comments }}</small>
+                  {% endif %}
+                </div>
+              {% else %}
+                <form method="post" action="{{ url_for('patient.submit_feedback', appointment_id=appt.appointment_id) }}">
+                  <div class="mb-2">
+                    <select name="rating" class="form-select form-select-sm" required>
+                      <option value="" disabled selected>Select rating...</option>
+                      <option value="5">5 - Excellent</option>
+                      <option value="4">4 - Good</option>
+                      <option value="3">3 - Average</option>
+                      <option value="2">2 - Poor</option>
+                      <option value="1">1 - Very Poor</option>
+                    </select>
+                  </div>
+                  <div class="mb-2">
+                    <textarea name="comments" rows="2" maxlength="1000"
+                              class="form-control form-control-sm"
+                              placeholder="Share feedback about your doctor and clinic visit..."></textarea>
+                  </div>
+                  <button class="btn btn-sm btn-outline-primary" type="submit">Submit Feedback</button>
+                </form>
+              {% endif %}
             {% else %}
               <span class="muted">No actions</span>
             {% endif %}
@@ -85,13 +113,19 @@
   {% if bills %}
   <div class="table-responsive">
     <table class="table">
-      <thead><tr><th>Date</th><th>Amount</th><th>Status</th></tr></thead>
+      <thead><tr><th>Date</th><th>Amount</th><th>Status<th class="text-end">Action</th></tr></thead>
       <tbody>
       {% for bill in bills %}
         <tr>
           <td>{{ bill.date.strftime('%d %b %Y') }}</td>
           <td>${{ '%.2f'|format(bill.amount) }}</td>
           <td><span class="status-badge status-{{ bill.status|lower }}">{{ bill.status }}</span></td>
+	  <td class="text-end">
+            <a href="{{ url_for('patient.billing_detail', bill_id=bill.bill_id) }}"
+               class="btn btn-sm btn-outline-primary">
+              View Detailed Statement
+            </a>
+          </td>
         </tr>
       {% endfor %}
       </tbody>

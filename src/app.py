@@ -1,5 +1,6 @@
 """Flask entry point: wires config, database, blueprints and public pages."""
 from flask import Flask, flash, redirect, render_template, request, url_for
+from datetime import datetime
 
 from config import Config
 from src.controller.routes.appointment import appointment_bp
@@ -22,7 +23,7 @@ for blueprint in (auth_bp, patient_bp, doctor_bp, appointment_bp, clinical_bp, a
     app.register_blueprint(blueprint)
 
 
-# ----- Public pages ---------------------------------------------------------
+# Public pages
 @app.route("/")
 def home():
     return render_template("home.html")
@@ -34,13 +35,31 @@ def about_help():
     return render_template("about_help.html")
 
 
-# ----- Safe error pages (NFR-06: never show stack traces to users) -----------
+# Safe error pages 
 @app.errorhandler(404)
 def not_found(_error):
     if request.path == "/favicon.ico":
         return "", 204
     flash("Sorry, that page does not exist.", "warning")
     return redirect(url_for("home"))
+
+
+@app.before_request
+def check_session_inactivity():
+    if request.endpoint == "static":
+        return
+
+    if "user_id" in session:
+        now = datetime.utcnow().timestamp()
+        last_activity = session.get("last_activity", now)
+        timeout_seconds = app.config["SESSION_TIMEOUT_MINUTES"] * 60
+
+        if now - last_activity > timeout_seconds:
+            session.clear()
+            flash("Your session expired due to inactivity. Please sign in again.", "warning")
+            return redirect(url_for("auth.login"))
+
+        session["last_activity"] = now
 
 
 @app.errorhandler(500)
