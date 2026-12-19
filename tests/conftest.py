@@ -1,9 +1,9 @@
 """Shared pytest fixtures for the Hospital System suite.
 
-Reuses the bootstrap in tests/base.py (sys.path, dedicated MySQL test DB URI,
-test secret, and reset_db) so the app is configured exactly once, then layers
-pytest fixtures on top. ClinicTestCase tests manage their own DB lifecycle and
-are skipped by the autouse fixture to prevent double resets.
+Reuses tests/base.py, which builds the app with create_app("testing") on the
+dedicated *_test database (plus reset_db), then layers pytest fixtures on top.
+ClinicTestCase tests manage their own DB lifecycle and are skipped by the
+autouse fixture to prevent double resets.
 """
 import itertools
 import unittest
@@ -15,7 +15,7 @@ import pytest
 from flask import url_for
 from sqlalchemy.exc import SQLAlchemyError
 
-from tests.base import app as flask_app, db, reset_db  # keep first: sets env + sys.path
+from tests.base import app as flask_app, db, reset_db  # keep first: factory-built testing app
 from src.model.models import (
     Appointment, BillingStatement, CarePlan, Doctor, DoctorSchedule, Patient, User,
 )
@@ -26,7 +26,7 @@ _counter = itertools.count(1)
 # --------------------------------------------------------------------------- app / db
 @pytest.fixture(autouse=True)
 def app(request):
-    """Fresh seeded MySQL test DB for every pytest test."""
+    """Fresh seeded test DB for every pytest test (app comes from create_app("testing"))."""
     flask_app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
     if isinstance(request.instance, unittest.TestCase):
         yield flask_app

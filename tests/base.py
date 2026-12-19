@@ -1,14 +1,14 @@
 """Shared unittest fixtures and MySQL bootstrap for the Hospital System suite.
 
-Loads connection settings from .env and targets a dedicated *_test database
-so reset_db() never drops tables in the real clinic_portal database.
+The app under test is built with ``create_app("testing")``. TestingConfig points
+at a dedicated *_test database (loaded from .env / TEST_DATABASE_URI), so
+reset_db() can never drop tables in the real clinic_portal database.
 """
-import os
 import sys
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import unquote, urlparse
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = PROJECT_ROOT / "src"
@@ -16,39 +16,17 @@ for path in (PROJECT_ROOT, SRC_DIR):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-# Load .env before resolving the test database URI.
-env_file = PROJECT_ROOT / ".env"
-if env_file.exists():
-    for line in env_file.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if line and not line.startswith("#") and "=" in line:
-            key, val = line.split("=", 1)
-            os.environ.setdefault(key.strip(), val.strip().strip('"').strip("'"))
+from src.config import TestingConfig  # importing it also loads .env
 
-# Set before importing app: src/app.py initializes SQLAlchemy immediately.
-test_uri = os.environ.get("TEST_DATABASE_URI")
-if not test_uri:
-    user = quote_plus(os.environ.get("MYSQL_USER", "root"))
-    pw = quote_plus(os.environ.get("MYSQL_PASSWORD", ""))
-    host = os.environ.get("MYSQL_HOST", "localhost")
-    port = os.environ.get("MYSQL_PORT", "3306")
-    base_db = os.environ.get("MYSQL_DB", "clinic_portal")
-    test_db = base_db if base_db.endswith("_test") else f"{base_db}_test"
-    test_uri = f"mysql+pymysql://{user}:{pw}@{host}:{port}/{test_db}"
-
+test_uri = TestingConfig.SQLALCHEMY_DATABASE_URI
 target_db = urlparse(test_uri).path.lstrip("/")
 if not target_db.endswith("_test"):
     raise RuntimeError(f"Refusing to run tests against non-test DB '{target_db}'.")
 
-os.environ["MYSQL_DB"] = target_db
-os.environ["SQLALCHEMY_DATABASE_URI"] = test_uri
-os.environ.setdefault("SECRET_KEY", "test-only-secret")
-
-import pymysql
-from urllib.parse import unquote
-
 parsed = urlparse(test_uri)
 if parsed.scheme.startswith("mysql"):
+    import pymysql
+
     safe_db = target_db.replace("`", "``")
     conn = pymysql.connect(
         host=parsed.hostname or "localhost",
@@ -63,13 +41,15 @@ if parsed.scheme.startswith("mysql"):
         )
     conn.close()
 
-from src.app import app
+from src.app import create_app
 from src.model.database import db, seed_data
 from src.model.models import (
     Appointment, Doctor, MedicalRecord, Patient, Prescription, User,
 )
 
-# Guard against config.py calling load_dotenv(override=True) or hardcoding clinic_portal.
+app = create_app("testing")
+
+# Second guard: whatever happened above, the app must be on a *_test database.
 active_db = urlparse(app.config["SQLALCHEMY_DATABASE_URI"]).path.lstrip("/")
 if not active_db.endswith("_test"):
     raise RuntimeError(

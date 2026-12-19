@@ -72,7 +72,7 @@ def edit_care_plan(plan_id):
         flash(str(err), "danger")
     else:
         flash("Care plan updated and approved.", "success")
-    return redirect("/doctor/dashboard")
+    return redirect(url_for("doctor.dashboard"))
 
 
 @doctor_bp.route("/doctor/care-plans/<int:plan_id>/reject", methods=["POST"])
@@ -84,4 +84,4 @@ def reject_care_plan(plan_id):
         flash(str(err), "danger")
     else:
         flash("Care plan rejected.", "warning")
-    return redirect("/doctor/dashboard")
+    return redirect(url_for("doctor.dashboard"))
