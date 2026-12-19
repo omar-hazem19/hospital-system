@@ -24,6 +24,13 @@ from src.model.models import (
     Appointment, Doctor, MedicalRecord, Patient, Prescription, User,
 )
 
+def reset_db():
+    """Rollback/close any open transaction before recreating MySQL tables."""
+    db.session.rollback()
+    db.session.remove()
+    db.drop_all()
+    db.create_all()
+    seed_data()
 
 class ClinicTestCase(unittest.TestCase):
 
@@ -32,13 +39,11 @@ class ClinicTestCase(unittest.TestCase):
         self.app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
         self.ctx = self.app.app_context()
         self.ctx.push()
-        db.session.remove()
-        db.drop_all()
-        db.create_all()
-        seed_data()
+        reset_db()
         self.client = self.app.test_client()
 
     def tearDown(self):
+        db.session.rollback()
         db.session.remove()
         self.ctx.pop()
 
