@@ -52,7 +52,7 @@ jobs:
 
       - name: Run Tests with Coverage
         run: |
-          python -m pytest -v --cov --cov-report=term-missing --cov-fail-under=60
+          python -m pytest -v --cov --cov-report=term-missing --cov-fail-under=80
 
       - name: Build Verification
         run: python -m compileall -q .
