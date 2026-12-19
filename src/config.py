@@ -33,7 +33,6 @@ def _build_test_uri() -> str:
     return _build_mysql_uri(test_db)
 
 
-
 class Config:
     """Settings shared by every environment."""
     SQLALCHEMY_TRACK_MODIFICATIONS = False
@@ -42,13 +41,46 @@ class Config:
     SESSION_TIMEOUT_MINUTES = int(os.getenv("SESSION_TIMEOUT_MINUTES", 15))
     PERMANENT_SESSION_LIFETIME = timedelta(minutes=SESSION_TIMEOUT_MINUTES)
 
-    DEBUG = True
+    DEBUG = False
     TESTING = False
+
+
+class DevelopmentConfig(Config):
+    DEBUG = True
     SECRET_KEY = os.getenv("SECRET_KEY") or "dev-only-change-me"
     SQLALCHEMY_DATABASE_URI = os.getenv("SQLALCHEMY_DATABASE_URI") or _build_mysql_uri()
 
 
-CONFIG_MAP = {
-    "development": Config
-}
+class TestingConfig(Config):
+    TESTING = True
+    WTF_CSRF_ENABLED = False
+    SECRET_KEY = "test-only-secret"
+    # Never reads SQLALCHEMY_DATABASE_URI, so it cannot pick up the dev database.
+    SQLALCHEMY_DATABASE_URI = _build_test_uri()
 
+    @classmethod
+    def init_app(cls, app):
+        """Refuse to run the tests against anything but a *_test database."""
+        db_name = urlparse(app.config["SQLALCHEMY_DATABASE_URI"]).path.lstrip("/")
+        if not db_name.endswith("_test"):
+            raise RuntimeError(f"Refusing to run tests against non-test DB '{db_name}'.")
+
+
+class ProductionConfig(Config):
+    DEBUG = False
+    SQLALCHEMY_DATABASE_URI = os.getenv("SQLALCHEMY_DATABASE_URI") or _build_mysql_uri()
+
+    @classmethod
+    def init_app(cls, app):
+        """No fallback secret: production must be started with SECRET_KEY set."""
+        secret = os.getenv("SECRET_KEY")
+        if not secret:
+            raise RuntimeError("SECRET_KEY environment variable is required in production.")
+        app.config["SECRET_KEY"] = secret
+
+
+CONFIG_MAP = {
+    "development": DevelopmentConfig,
+    "testing": TestingConfig,
+    "production": ProductionConfig,
+}
