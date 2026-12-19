@@ -1,5 +1,5 @@
 from tests.helpers import login_session
-from test_services_patient import _seed_billing_and_appointments
+from tests.test_services_patient import _seed_billing_and_appointments
 
 
 def test_billing_detail_route_renders_statement(client, app):

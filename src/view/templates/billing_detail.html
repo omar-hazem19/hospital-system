@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Billing Statement #{{ bill.bill_id }} - Clinic Portal{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="page-title mb-0">Billing Statement #{{ bill.bill_id }}</h1>
+  <a href="{{ url_for('patient.dashboard') }}" class="btn btn-outline-secondary">Back to Dashboard</a>
+</div>
+
+<section class="card-clinic">
+  <div class="row g-3 mb-3">
+    <div class="col-md-6">
+      <div class="muted small">Patient</div>
+      <div class="fw-semibold">{{ bill.patient.name }}</div>
+      {% if bill.patient.insurance_info %}
+        <div class="muted small">Insurance: {{ bill.patient.insurance_info }}</div>
+      {% endif %}
+    </div>
+    <div class="col-md-3">
+      <div class="muted small">Statement Date</div>
+      <div>{{ bill.date.strftime('%d %b %Y') if bill.date else 'N/A' }}</div>
+    </div>
+    <div class="col-md-3">
+      <div class="muted small">Status</div>
+      <div><span class="status-badge status-{{ bill.status|lower }}">{{ bill.status }}</span></div>
+    </div>
+  </div>
+
+  {% if bill.appointment %}
+  <hr>
+  <div class="row g-3 mb-3">
+    <div class="col-md-6">
+      <div class="muted small">Doctor</div>
+      <div class="fw-semibold">{{ bill.appointment.doctor.name }}</div>
+      <div class="muted small">{{ bill.appointment.doctor.specialty }}</div>
+    </div>
+    <div class="col-md-3">
+      <div class="muted small">Visit Type</div>
+      <div>{{ bill.appointment.type }}</div>
+    </div>
+    <div class="col-md-3">
+      <div class="muted small">Appointment Date</div>
+      <div>{{ bill.appointment.date_time.strftime('%a %d %b %Y, %H:%M') }}</div>
+    </div>
+  </div>
+  {% endif %}
+
+  <hr>
+  <h2 class="h5">Statement Details</h2>
+  {% if bill.details %}
+    <p class="pre-line">{{ bill.details }}</p>
+  {% else %}
+    <p class="muted">No additional details recorded.</p>
+  {% endif %}
+
+  <div class="d-flex justify-content-between align-items-center border-top pt-3 mt-3">
+    <span class="fw-semibold">Total Amount</span>
+    <span class="fs-4 fw-bold">${{ '%.2f'|format(bill.amount or 0) }}</span>
+  </div>
+</section>
+{% endblock %}

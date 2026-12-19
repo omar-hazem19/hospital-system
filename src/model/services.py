@@ -544,7 +544,7 @@ def get_doctor_care_plans(doctor_id):
             .order_by(CarePlan.created_at.desc()).all())
 
 
-    def _get_own_plan(plan_id, doctor_id):
+def _get_own_plan(plan_id, doctor_id):
     plan = db.session.get(CarePlan, plan_id)
     if plan is None or plan.doctor_id != doctor_id:
         raise ValueError("Unauthorized or plan not found.")

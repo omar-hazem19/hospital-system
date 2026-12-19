@@ -2,12 +2,9 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from tests.helpers import login_session
-from tests.test_services_patient import _seed_billing_and_appointments
-
-from model.database import db
-from model.models import Appointment, BillingStatement, Doctor, Feedback, Patient, User
-from model.services import get_patient_billing_detail, submit_appointment_feedback
+from src.model.database import db
+from src.model.models import Appointment, BillingStatement, Doctor, Feedback, Patient, User
+from src.model.services import get_patient_billing_detail, submit_appointment_feedback
 
 
 def _seed_billing_and_appointments():
