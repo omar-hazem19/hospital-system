@@ -1,6 +1,6 @@
 """Shared unittest fixtures and MySQL bootstrap for the Hospital System suite.
 
-The app under test is built with ``create_app("testing")``. TestingConfig points
+The app under test is built with ``create_app("testing")``. Config points
 at a dedicated *_test database (loaded from .env / TEST_DATABASE_URI), so
 reset_db() can never drop tables in the real clinic_portal database.
 """
@@ -16,9 +16,9 @@ for path in (PROJECT_ROOT, SRC_DIR):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from src.config import TestingConfig  # importing it also loads .env
+from src.config import Config  # importing it also loads .env
 
-test_uri = TestingConfig.SQLALCHEMY_DATABASE_URI
+test_uri = Config.SQLALCHEMY_DATABASE_URI
 target_db = urlparse(test_uri).path.lstrip("/")
 if not target_db.endswith("_test"):
     raise RuntimeError(f"Refusing to run tests against non-test DB '{target_db}'.")
