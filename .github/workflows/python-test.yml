@@ -15,6 +15,23 @@ jobs:
     name: Python ${{ matrix.python-version }} Tests
     runs-on: ubuntu-latest
 
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          # If tests/base.py connects with no password, use this instead:
+          # MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          # If tests/base.py expects a specific database to already exist, uncomment:
+          # MYSQL_DATABASE: your_db_name
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
     strategy:
       fail-fast: false
       matrix:
