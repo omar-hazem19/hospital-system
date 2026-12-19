@@ -1,4 +1,3 @@
-
 name: Run Flask Tests
 
 on:
@@ -51,8 +50,9 @@ jobs:
           pip install pytest pytest-cov
 
       - name: Run Tests with Coverage
+        # .coveragerc limits measurement to src/controller and src/model/repositories.
         run: |
-          python -m pytest -v --cov --cov-report=term-missing --cov-fail-under=60
+          python -m pytest -v --cov --cov-config=.coveragerc --cov-report=term-missing --cov-fail-under=80
 
       - name: Build Verification
         run: python -m compileall -q .
