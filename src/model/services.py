@@ -4,12 +4,15 @@ import secrets
 from datetime import datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from sqlalchemy.orm import joinedload
 
 from src.model.database import db
 from src.model.models import (Appointment, AuditLog, BillingStatement, Doctor,
                           DoctorSchedule, Feedback, MedicalRecord, Patient,
                           Prescription, User,CarePlan)
+from src.model.repositories import (appointment_repository, audit_repository,
+                                    care_plan_repository, doctor_repository,
+                                    medical_repository, patient_repository,
+                                    user_repository)
 
 
 # Clinic-wide rules (Design Doc Appendix B, item 2: slot length & pricing).
@@ -26,6 +29,35 @@ AUDIT_ACTIONS = ("VIEW", "CREATE", "MODIFY", "EXPORT")
 ROLES = ("patient", "doctor", "front_desk", "admin")
 USER_STATUSES = ("active", "deactivated")
 DEFAULT_SPECIALTY = "General Practice"
+
+
+# Strategy pattern: how much each appointment type costs.
+
+class PricingStrategy:
+    """Base class: turns a doctor's consultation fee into the price of one appointment."""
+
+    def calculate(self, fee):
+        raise NotImplementedError
+
+
+class ConsultationPricing(PricingStrategy):
+    rate = 1.0
+
+    def calculate(self, fee):
+        return round(fee * self.rate, 2)
+
+
+class FollowUpPricing(PricingStrategy):
+    rate = FOLLOW_UP_RATE
+
+    def calculate(self, fee):
+        return round(fee * self.rate, 2)
+
+
+PRICING_STRATEGIES = {
+    "Consultation": ConsultationPricing(),
+    "Follow-up": FollowUpPricing(),
+}
 
 
 
@@ -89,25 +121,23 @@ def _required(value, label):
 
 
 def _get_doctor(doctor_id, lock=False):
-    query = Doctor.query.filter_by(doctor_id=doctor_id)
-    if lock:
-        # same moment are processed one after the other, so the conflict check
-        query = query.with_for_update()
-    doctor = query.first()
+    # lock=True: bookings for the same doctor at the same moment are processed
+    # one after the other, so the conflict check below cannot be raced.
+    doctor = doctor_repository.get_by_id(doctor_id, lock=lock)
     if doctor is None:
         raise ValueError("That doctor could not be found.")
     return doctor
 
 
 def _get_patient(patient_id):
-    patient = db.session.get(Patient, patient_id)
+    patient = patient_repository.get_by_id(patient_id)
     if patient is None:
         raise ValueError("That patient could not be found.")
     return patient
 
 
 def _get_appointment(appointment_id):
-    appt = db.session.get(Appointment, appointment_id)
+    appt = appointment_repository.get_by_id(appointment_id)
     if appt is None:
         raise ValueError("That appointment could not be found.")
     return appt
@@ -154,14 +184,10 @@ def _validate_slot(doctor, date_time, exclude_appointment_id=None):
                 f"{b_end.strftime('%H:%M')}. Please choose another time.")
 
     # 4. Double-booking
-    clash = Appointment.query.filter(
-        Appointment.doctor_id == doctor.doctor_id,
-        Appointment.date_time == date_time,
-        Appointment.status.in_(ACTIVE_STATUSES),
-    )
-    if exclude_appointment_id is not None:
-        clash = clash.filter(Appointment.appointment_id != exclude_appointment_id)
-    if clash.first() is not None:
+    clash = appointment_repository.find_clash(
+        doctor.doctor_id, date_time, ACTIVE_STATUSES,
+        exclude_appointment_id=exclude_appointment_id)
+    if clash is not None:
         raise ValueError("That time slot has just been taken. Please choose another time.")
 
     return date_time
@@ -175,17 +201,16 @@ def register_patient(name, email, password) -> User:
     email = _required(email, "Email").lower()
     if len(password or "") < 8 or not (password or "").strip():
         raise ValueError("Password must be at least 8 characters long.")
-    if User.query.filter_by(email=email).first() is not None:
+    if user_repository.get_by_email(email) is not None:
         raise ValueError("An account with this email already exists. Please sign in instead.")
 
     user = User(email=email, role="patient", status="active")
     user.set_password(password)
-    db.session.add(user)
     try:
-        db.session.flush()  # get user.user_id for the Patient row
-        db.session.add(Patient(patient_id=user.user_id, name=name,
-                               emergency_contact="", insurance_info=""))
-        db.session.commit()
+        user_repository.add(user)  # flushes: get user.user_id for the Patient row
+        patient_repository.add(Patient(patient_id=user.user_id, name=name,
+                                       emergency_contact="", insurance_info=""))
+        _commit()
     except IntegrityError:  # two people registering the same email at once
         db.session.rollback()
         raise ValueError("An account with this email already exists. Please sign in instead.")
@@ -199,7 +224,7 @@ def authenticate_user(email, password) -> User | None:
     """Return the User if credentials are right and the account is active.
     A deactivated account raises ValueError (only after the password is correct,
     so the message does not reveal which emails exist)."""
-    user = User.query.filter_by(email=(email or "").strip().lower()).first()
+    user = user_repository.get_by_email((email or "").strip().lower())
     if user is None or not user.check_password(password or ""):
         return None
     if user.status != "active":
@@ -209,7 +234,7 @@ def authenticate_user(email, password) -> User | None:
 
 def get_user(user_id) -> User | None:
     """Used by the access decorators to re-check status/role on each request."""
-    return db.session.get(User, user_id) if user_id else None
+    return user_repository.get_by_id(user_id) if user_id else None
 
 
 def update_patient_profile(patient_id, name, emergency_contact, insurance_info) -> Patient:
@@ -223,14 +248,10 @@ def update_patient_profile(patient_id, name, emergency_contact, insurance_info) 
 
 def get_patient_dashboard_data(patient_id) -> dict:
     patient = _get_patient(patient_id)
-    appointments = (Appointment.query.filter_by(patient_id=patient_id)
-                    .order_by(Appointment.date_time.desc()).all())
-    records = (MedicalRecord.query.filter_by(patient_id=patient_id)
-               .order_by(MedicalRecord.created_at.desc()).all())
-    prescriptions = (Prescription.query.filter_by(patient_id=patient_id)
-                     .order_by(Prescription.date_issued.desc()).all())
-    bills = (BillingStatement.query.filter_by(patient_id=patient_id)
-             .order_by(BillingStatement.date.desc()).all())
+    appointments = appointment_repository.list_for_patient(patient_id)
+    records = medical_repository.list_records_for_patient(patient_id)
+    prescriptions = medical_repository.list_prescriptions_for_patient(patient_id)
+    bills = appointment_repository.list_bills_for_patient(patient_id)
     return {"patient": patient, "appointments": appointments, "records": records,
             "prescriptions": prescriptions, "bills": bills,"care_plans": get_patient_care_plans(patient_id),
         "doctors": search_doctors(),}
@@ -238,7 +259,7 @@ def get_patient_dashboard_data(patient_id) -> dict:
 # FR-17: billing statement history
 
 def get_patient_billing_detail(bill_id: int, patient_id: int) -> BillingStatement:
-    bill = db.session.get(BillingStatement, bill_id)
+    bill = appointment_repository.get_bill(bill_id)
     if bill is None or bill.patient_id != patient_id:
         raise ValueError("Billing statement not found.")
     return bill
@@ -251,12 +272,12 @@ def submit_appointment_feedback(
     rating: int,
     comments: str | None = None,
 ) -> Feedback:
-    appt = db.session.get(Appointment, appointment_id)
+    appt = appointment_repository.get_by_id(appointment_id)
     if appt is None or appt.patient_id != patient_id:
         raise ValueError("Appointment not found.")
     if appt.status != "completed":
         raise ValueError("Feedback can only be submitted after an appointment is completed.")
-    if Feedback.query.filter_by(appointment_id=appointment_id).first() is not None:
+    if appointment_repository.get_feedback(appointment_id) is not None:
         raise ValueError("You have already submitted feedback for this appointment.")
 
     cleaned_comments = comments.strip() if comments and comments.strip() else None
@@ -267,7 +288,7 @@ def submit_appointment_feedback(
         rating=rating,
         comments=cleaned_comments,
     )
-    db.session.add(feedback)
+    appointment_repository.add_feedback(feedback)
     _commit()
     return feedback
 
@@ -280,20 +301,16 @@ def get_doctor(doctor_id) -> Doctor:
 
 def search_doctors(specialty=None, query=None) -> list[Doctor]:
     """Filter by specialty and/or a free-text search on name or specialty."""
-    q = Doctor.query
-    if specialty and specialty.strip():
-        q = q.filter(Doctor.specialty.ilike(f"%{specialty.strip()}%"))
-    if query and query.strip():
-        term = f"%{query.strip()}%"
-        q = q.filter(db.or_(Doctor.name.ilike(term), Doctor.specialty.ilike(term)))
-    return q.order_by(Doctor.name).all()
+    specialty = (specialty or "").strip() or None
+    query = (query or "").strip() or None
+    return doctor_repository.search(specialty=specialty, query=query)
 
 
 def get_billing_estimate(doctor_id, appt_type) -> float:
     _check_type(appt_type)
     doctor = _get_doctor(doctor_id)
-    rate = FOLLOW_UP_RATE if appt_type == "Follow-up" else 1.0
-    return round(doctor.consultation_fee * rate, 2)
+    strategy = PRICING_STRATEGIES.get(appt_type, PRICING_STRATEGIES["Consultation"])
+    return strategy.calculate(doctor.consultation_fee)
 
 
 def book_appointment(patient_id, doctor_id, date_time, appt_type) -> Appointment:
@@ -306,7 +323,7 @@ def book_appointment(patient_id, doctor_id, date_time, appt_type) -> Appointment
                        date_time=date_time, type=appt_type, status="pending")
     amount = get_billing_estimate(doctor_id, appt_type)
     itemized_details = f"{appt_type} with Dr. {doctor.name} ({doctor.specialty}): ${amount:.2f}"
-    db.session.add(BillingStatement(
+    appointment_repository.add_bill(BillingStatement(
         patient_id=patient_id,
         appointment_id=appt.appointment_id,
         date=datetime.now(),
@@ -314,9 +331,8 @@ def book_appointment(patient_id, doctor_id, date_time, appt_type) -> Appointment
         status="Estimated",
         details=itemized_details,
     ))
-    db.session.add(appt)
-    db.session.flush()  # get appointment_id for the bill
-    db.session.add(BillingStatement(
+    appointment_repository.add(appt)  # flushes: get appointment_id for the bill
+    appointment_repository.add_bill(BillingStatement(
         patient_id=patient_id, appointment_id=appt.appointment_id,
         date=datetime.now(), amount=get_billing_estimate(doctor_id, appt_type),
         status="Estimated"))
@@ -384,12 +400,8 @@ def review_appointment_request(appointment_id, doctor_id, decision) -> Appointme
 
 def get_doctor_workspace_data(doctor_id) -> dict:
     doctor = _get_doctor(doctor_id)
-    appointments = (Appointment.query
-                    .filter_by(doctor_id=doctor_id, status="accepted")
-                    .order_by(Appointment.date_time).all())
-    pending = (Appointment.query
-               .filter_by(doctor_id=doctor_id, status="pending")
-               .order_by(Appointment.date_time).all())
+    appointments = appointment_repository.list_for_doctor(doctor_id, "accepted")
+    pending = appointment_repository.list_for_doctor(doctor_id, "pending")
     return {"doctor": doctor, "schedule": doctor.schedule,
             "appointments": appointments, "pending_requests": pending,"care_plans": get_doctor_care_plans(doctor_id),}
 
@@ -410,7 +422,7 @@ def update_doctor_schedule(doctor_id, working_hours, break_times, unavailable_da
     schedule = doctor.schedule
     if schedule is None:
         schedule = DoctorSchedule(doctor_id=doctor_id)
-        db.session.add(schedule)
+        doctor_repository.add_schedule(schedule)
     schedule.working_hours = f"{fmt(open_t)}-{fmt(close_t)}"
     schedule.break_times = ",".join(f"{fmt(s)}-{fmt(e)}" for s, e in breaks)
     schedule.unavailable_days = ",".join(days)
@@ -435,10 +447,8 @@ def update_doctor_profile(doctor_id, name, specialty, alma_mater, live_status) -
 
 def get_patient_chart(patient_id) -> dict:
     patient = _get_patient(patient_id)
-    records = (MedicalRecord.query.filter_by(patient_id=patient_id)
-               .order_by(MedicalRecord.created_at.desc()).all())
-    prescriptions = (Prescription.query.filter_by(patient_id=patient_id)
-                     .order_by(Prescription.date_issued.desc()).all())
+    records = medical_repository.list_records_for_patient(patient_id)
+    prescriptions = medical_repository.list_prescriptions_for_patient(patient_id)
     return {"patient": patient, "records": records, "prescriptions": prescriptions}
 
 
@@ -464,11 +474,10 @@ def save_clinical_record(appointment_id, doctor_id, diagnosis, clinical_notes,
         diagnosis=_required(diagnosis, "Diagnosis"),
         clinical_notes=_required(clinical_notes, "Clinical notes"),
         created_at=datetime.now())
-    db.session.add(record)
-    db.session.flush()  # get record.record_id
+    medical_repository.add_record(record)  # flushes: get record.record_id
 
     if prescription_details and prescription_details.strip():
-        db.session.add(Prescription(
+        medical_repository.add_prescription(Prescription(
             record_id=record.record_id, patient_id=appt.patient_id,
             doctor_id=doctor_id, date_issued=datetime.now(),
             details=prescription_details.strip()))
@@ -491,7 +500,7 @@ def frontdesk_book_appointment(patient_email, patient_name, doctor_id, date_time
 
     temp_password = None
     try:
-        user = User.query.filter_by(email=email).first()
+        user = user_repository.get_by_email(email)
         if user is not None:
             if user.role != "patient" or user.patient is None:
                 raise ValueError("That email belongs to a staff account, not a patient.")
@@ -501,10 +510,9 @@ def frontdesk_book_appointment(patient_email, patient_name, doctor_id, date_time
             temp_password = secrets.token_urlsafe(12)
             user = User(email=email, role="patient", status="active")
             user.set_password(temp_password)
-            db.session.add(user)
-            db.session.flush()
-            db.session.add(Patient(patient_id=user.user_id, name=name,
-                                   emergency_contact="", insurance_info=""))
+            user_repository.add(user)
+            patient_repository.add(Patient(patient_id=user.user_id, name=name,
+                                           emergency_contact="", insurance_info=""))
             patient_id = user.user_id
 
         appt = book_appointment(patient_id, doctor_id, date_time, appt_type)
@@ -520,7 +528,7 @@ def _clean_dates(text):
 
 
 def create_care_plan(patient_id, doctor_id, title, appointment_dates, notes=None):
-    if db.session.get(Doctor, doctor_id) is None:
+    if doctor_repository.get_by_id(doctor_id) is None:
         raise ValueError("Selected doctor not found.")
     dates = _clean_dates(appointment_dates)
     if not dates:
@@ -529,23 +537,21 @@ def create_care_plan(patient_id, doctor_id, title, appointment_dates, notes=None
     plan = CarePlan(patient_id=patient_id, doctor_id=doctor_id, title=title.strip(),
                     appointment_dates=dates, notes=notes.strip() if notes else None,
                     status="pending")
-    db.session.add(plan)
-    db.session.commit()
+    care_plan_repository.add(plan)
+    _commit()
     return plan
 
 
 def get_patient_care_plans(patient_id):
-    return (db.session.query(CarePlan).filter_by(patient_id=patient_id)
-            .order_by(CarePlan.created_at.desc()).all())
+    return care_plan_repository.list_for_patient(patient_id)
 
 
 def get_doctor_care_plans(doctor_id):
-    return (db.session.query(CarePlan).filter_by(doctor_id=doctor_id)
-            .order_by(CarePlan.created_at.desc()).all())
+    return care_plan_repository.list_for_doctor(doctor_id)
 
 
 def _get_own_plan(plan_id, doctor_id):
-    plan = db.session.get(CarePlan, plan_id)
+    plan = care_plan_repository.get_by_id(plan_id)
     if plan is None or plan.doctor_id != doctor_id:
         raise ValueError("Unauthorized or plan not found.")
     return plan
@@ -560,7 +566,7 @@ def doctor_update_care_plan(plan_id, doctor_id, title, appointment_dates, notes=
     plan.appointment_dates = dates
     plan.notes = notes.strip() if notes else None
     plan.status = "edited"
-    db.session.commit()
+    _commit()
     return plan
 
 
@@ -569,7 +575,7 @@ def doctor_reject_care_plan(plan_id, doctor_id, reason=None):
     plan.status = "rejected"
     if reason and reason.strip():
         plan.notes = (plan.notes or "") + f"\n[Rejected]: {reason.strip()}"
-    db.session.commit()
+    _commit()
     return plan
 
 
@@ -577,17 +583,15 @@ def doctor_reject_care_plan(plan_id, doctor_id, reason=None):
 
 def log_audit_event(user_id: int, action: str, record_type: str,
                     record_id: int | None = None) -> None:
-    db.session.add(AuditLog(user_id=user_id, action=action, record_type=record_type,
-                            record_id=record_id, timestamp=datetime.now()))
+    audit_repository.add(AuditLog(user_id=user_id, action=action, record_type=record_type,
+                                  record_id=record_id, timestamp=datetime.now()))
     _commit()
 
 
 def get_audit_logs(action_filter: str | None = None) -> list[AuditLog]:
     """Newest first. An unknown/empty filter means 'All'. Capped at 200 rows."""
-    q = AuditLog.query.options(joinedload(AuditLog.user))
-    if action_filter in AUDIT_ACTIONS:
-        q = q.filter(AuditLog.action == action_filter)
-    return q.order_by(AuditLog.timestamp.desc(), AuditLog.log_id.desc()).limit(200).all()
+    action = action_filter if action_filter in AUDIT_ACTIONS else None
+    return audit_repository.list_recent(action)
 
 
 def _csv_safe(value) -> str:
@@ -620,26 +624,25 @@ def export_patient_records_csv(patient_id: int, actor_user_id: int) -> str:
 # FR-14: admin user & role management
 
 def get_all_users() -> list[User]:
-    return User.query.order_by(User.user_id).all()
+    return user_repository.list_all()
 
 
 def _add_profile(user, role, name, specialty=None):
     """Create the Patient / Doctor (+ default schedule) row for this role if missing."""
-    if role == "patient" and db.session.get(Patient, user.user_id) is None:
-        db.session.add(Patient(patient_id=user.user_id, name=name,
-                               emergency_contact="", insurance_info=""))
+    if role == "patient" and patient_repository.get_by_id(user.user_id) is None:
+        patient_repository.add(Patient(patient_id=user.user_id, name=name,
+                                       emergency_contact="", insurance_info=""))
     elif role == "doctor":
-        if db.session.get(Doctor, user.user_id) is None:
-            db.session.add(Doctor(doctor_id=user.user_id, name=name,
-                                  specialty=specialty or DEFAULT_SPECIALTY,
-                                  alma_mater="", live_status="Available",
-                                  consultation_fee=100.0))
-            db.session.flush()
-        if DoctorSchedule.query.filter_by(doctor_id=user.user_id).first() is None:
-            db.session.add(DoctorSchedule(doctor_id=user.user_id,
-                                          working_hours="09:00-17:00",
-                                          break_times="13:00-14:00",
-                                          unavailable_days="Friday"))
+        if doctor_repository.get_by_id(user.user_id) is None:
+            doctor_repository.add(Doctor(doctor_id=user.user_id, name=name,
+                                         specialty=specialty or DEFAULT_SPECIALTY,
+                                         alma_mater="", live_status="Available",
+                                         consultation_fee=100.0))
+        if doctor_repository.get_schedule(user.user_id) is None:
+            doctor_repository.add_schedule(DoctorSchedule(doctor_id=user.user_id,
+                                                          working_hours="09:00-17:00",
+                                                          break_times="13:00-14:00",
+                                                          unavailable_days="Friday"))
 
 
 def admin_create_user(name, email, password, role, specialty=None) -> User:
@@ -649,16 +652,15 @@ def admin_create_user(name, email, password, role, specialty=None) -> User:
         raise ValueError("Password must be at least 8 characters long.")
     if role not in ROLES:
         raise ValueError("Please choose a valid role.")
-    if User.query.filter_by(email=email).first() is not None:
+    if user_repository.get_by_email(email) is not None:
         raise ValueError("An account with this email already exists.")
 
     user = User(email=email, role=role, status="active")
     user.set_password(password)
     try:
-        db.session.add(user)
-        db.session.flush()  # get user.user_id for the profile rows
+        user_repository.add(user)  # flushes: get user.user_id for the profile rows
         _add_profile(user, role, name, (specialty or "").strip() or None)
-        db.session.commit()
+        _commit()
     except IntegrityError:
         db.session.rollback()
         raise ValueError("An account with this email already exists.")
@@ -673,7 +675,7 @@ def admin_update_user(user_id: int, role: str, status: str, acting_user_id: int)
         raise ValueError("Please choose a valid role.")
     if status not in USER_STATUSES:
         raise ValueError("Status must be active or deactivated.")
-    user = db.session.get(User, user_id)
+    user = user_repository.get_by_id(user_id)
     if user is None:
         raise ValueError("That user could not be found.")
     if user_id == acting_user_id and (status != "active" or role != user.role):
@@ -717,11 +719,8 @@ def _conflicting_appointment_ids(appointments) -> set[int]:
 
 
 def get_master_schedule_data() -> dict:
-    doctors = Doctor.query.order_by(Doctor.name).all()
-    appointments = (Appointment.query
-                    .filter(Appointment.status.in_(ACTIVE_STATUSES),
-                            Appointment.date_time >= datetime.now())
-                    .order_by(Appointment.date_time).all())
+    doctors = doctor_repository.search()  # no filters: every doctor, ordered by name
+    appointments = appointment_repository.list_from(ACTIVE_STATUSES, datetime.now())
     return {"doctors": doctors, "appointments": appointments,
             "conflicts": _conflicting_appointment_ids(appointments)}
 

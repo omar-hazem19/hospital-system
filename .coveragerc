@@ -1,0 +1,9 @@
+[run]
+# Coverage is measured on the controllers and the repository layer.
+source =
+    src/controller
+    src/model/repositories
+
+[report]
+show_missing = True
+fail_under = 80

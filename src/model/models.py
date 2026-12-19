@@ -1,9 +1,8 @@
 """SQLAlchemy tables (the 8 core tables from the Design Document, section 6)."""
 from datetime import datetime
 
-from werkzeug.security import check_password_hash, generate_password_hash
-
 from src.model.database import db
+from src.model.password_hasher import password_hasher
 
 
 def _now():
@@ -27,12 +26,12 @@ class User(db.Model):
 
     def set_password(self, raw):
         """Store a salted hash - never the plain password."""
-        self.password_hash = generate_password_hash(raw)
+        self.password_hash = password_hasher.hash(raw)
 
     def check_password(self, raw):
         if not raw:
             return False
-        return check_password_hash(self.password_hash, raw)
+        return password_hasher.verify(self.password_hash, raw)
 
 
 class Patient(db.Model):

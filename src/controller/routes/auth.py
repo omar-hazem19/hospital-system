@@ -21,7 +21,7 @@ ROLE_HOME = {
 
 
 def home_for_role(role):
-    return url_for(ROLE_HOME.get(role, "home"))
+    return url_for(ROLE_HOME.get(role, "main.home"))
 
 
 def _session_account_is_active():
@@ -108,4 +108,4 @@ def login():
 def logout():
     session.clear()
     flash("You have been signed out.", "info")
-    return redirect(url_for("home"))
+    return redirect(url_for("main.home"))
