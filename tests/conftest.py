@@ -12,7 +12,7 @@ os.environ["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
 import pytest
 
 from app import app as flask_app
-from model.database import db
+from src.model.database import db
 
 
 @pytest.fixture
