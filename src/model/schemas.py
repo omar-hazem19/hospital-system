@@ -65,6 +65,16 @@ class ClinicalRecordSchema(_Base):
         return value or None
 
 
+class FeedbackSchema(_Base):
+    rating: int = Field(ge=1, le=5)
+    comments: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("comments")
+    @classmethod
+    def _blank_means_none(cls, value):
+        return value or None
+
+
 ROLE_CHOICES = Literal["patient", "doctor", "front_desk", "admin"]
 
 class AdminCreateUserSchema(BaseModel):
@@ -122,6 +132,10 @@ def first_error_message(exc: ValidationError) -> str:
         msg = "Please choose a valid option."
     elif "email" in err.get("msg", "").lower():
         msg = "Please enter a valid email address."
+    elif kind == "greater_than_equal":
+        msg = f"Must be at least {ctx.get('ge')}."
+    elif kind == "less_than_equal":
+        msg = f"Must be at most {ctx.get('le')}."
     else:
         msg = err.get("msg", "Invalid value.")
         if msg.startswith("Value error, "):

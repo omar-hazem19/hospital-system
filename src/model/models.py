@@ -91,6 +91,7 @@ class Appointment(db.Model):
     # 'pending' | 'accepted' | 'declined' | 'cancelled' | 'completed'
     status = db.Column(db.String(20), nullable=False, default="pending")
 
+    feedback = db.relationship("Feedback", uselist=False, back_populates="appointment")
     patient = db.relationship("Patient", backref="appointments")
     doctor = db.relationship("Doctor", backref="appointments")
 
@@ -109,6 +110,24 @@ class MedicalRecord(db.Model):
     patient = db.relationship("Patient", backref="records")
     doctor = db.relationship("Doctor")
     appointment = db.relationship("Appointment")
+
+
+class Feedback(db.Model):
+    __tablename__ = "feedback"
+
+    feedback_id = db.Column(db.Integer, primary_key=True)
+    patient_id = db.Column(db.Integer, db.ForeignKey("patient.patient_id"), nullable=False)
+    doctor_id = db.Column(db.Integer, db.ForeignKey("doctor.doctor_id"), nullable=False)
+    appointment_id = db.Column(
+        db.Integer, db.ForeignKey("appointment.appointment_id"), unique=True, nullable=False
+    )
+    rating = db.Column(db.Integer, nullable=False)  # 1 to 5
+    comments = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    patient = db.relationship("Patient")
+    doctor = db.relationship("Doctor")
+    appointment = db.relationship("Appointment", back_populates="feedback")
 
 
 class Prescription(db.Model):
@@ -134,10 +153,13 @@ class BillingStatement(db.Model):
     appointment_id = db.Column(db.Integer, db.ForeignKey("appointment.appointment_id"))
     date = db.Column(db.DateTime, default=_now)
     amount = db.Column(db.Float, nullable=False, default=0.0)
-    status = db.Column(db.String(20), nullable=False, default="Estimated")
+    status = db.Column(db.String(30), nullable=False, default="Estimated")
+    details = db.Column(db.Text, nullable=True)
 
     patient = db.relationship("Patient", backref="bills")
     appointment = db.relationship("Appointment", backref="bills")
+
+
 class CarePlan(db.Model):
     _tablename_ = "care_plan"
     plan_id = db.Column(db.Integer, primary_key=True)

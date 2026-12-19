@@ -8,7 +8,7 @@ from sqlalchemy.orm import joinedload
 
 from src.model.database import db
 from src.model.models import (Appointment, AuditLog, BillingStatement, Doctor,
-                          DoctorSchedule, MedicalRecord, Patient,
+                          DoctorSchedule, Feedback, MedicalRecord, Patient,
                           Prescription, User,CarePlan)
 
 
@@ -213,7 +213,7 @@ def get_user(user_id) -> User | None:
 
 
 def update_patient_profile(patient_id, name, emergency_contact, insurance_info) -> Patient:
-    patient = _get_patient(patient_id)
+    patient = _get_patient(patient_id)  
     patient.name = _required(name, "Name")
     patient.emergency_contact = (emergency_contact or "").strip()
     patient.insurance_info = (insurance_info or "").strip()
@@ -235,7 +235,41 @@ def get_patient_dashboard_data(patient_id) -> dict:
             "prescriptions": prescriptions, "bills": bills,"care_plans": get_patient_care_plans(patient_id),
         "doctors": search_doctors(),}
 
+# FR-17: billing statement history
 
+def get_patient_billing_detail(bill_id: int, patient_id: int) -> BillingStatement:
+    bill = db.session.get(BillingStatement, bill_id)
+    if bill is None or bill.patient_id != patient_id:
+        raise ValueError("Billing statement not found.")
+    return bill
+
+# FR-18: patient appointment feedback
+
+def submit_appointment_feedback(
+    appointment_id: int,
+    patient_id: int,
+    rating: int,
+    comments: str | None = None,
+) -> Feedback:
+    appt = db.session.get(Appointment, appointment_id)
+    if appt is None or appt.patient_id != patient_id:
+        raise ValueError("Appointment not found.")
+    if appt.status != "completed":
+        raise ValueError("Feedback can only be submitted after an appointment is completed.")
+    if Feedback.query.filter_by(appointment_id=appointment_id).first() is not None:
+        raise ValueError("You have already submitted feedback for this appointment.")
+
+    cleaned_comments = comments.strip() if comments and comments.strip() else None
+    feedback = Feedback(
+        patient_id=patient_id,
+        doctor_id=appt.doctor_id,
+        appointment_id=appointment_id,
+        rating=rating,
+        comments=cleaned_comments,
+    )
+    db.session.add(feedback)
+    _commit()
+    return feedback
 
 # FR-04 / FR-05 / FR-21: search, booking, billing estimate
 
@@ -270,6 +304,16 @@ def book_appointment(patient_id, doctor_id, date_time, appt_type) -> Appointment
 
     appt = Appointment(patient_id=patient_id, doctor_id=doctor_id,
                        date_time=date_time, type=appt_type, status="pending")
+    amount = get_billing_estimate(doctor_id, appt_type)
+    itemized_details = f"{appt_type} with Dr. {doctor.name} ({doctor.specialty}): ${amount:.2f}"
+    db.session.add(BillingStatement(
+        patient_id=patient_id,
+        appointment_id=appt.appointment_id,
+        date=datetime.now(),
+        amount=amount,
+        status="Estimated",
+        details=itemized_details,
+    ))
     db.session.add(appt)
     db.session.flush()  # get appointment_id for the bill
     db.session.add(BillingStatement(
@@ -430,6 +474,9 @@ def save_clinical_record(appointment_id, doctor_id, diagnosis, clinical_notes,
             details=prescription_details.strip()))
 
     appt.status = "completed"
+    for bill in appt.bills:
+        if bill.status == "Estimated":
+            bill.status = "Issued"
     _commit()
     return record
 

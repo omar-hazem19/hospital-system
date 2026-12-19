@@ -1,4 +1,10 @@
-"""Shared pytest fixtures for the Hospital System suite."""
+"""Shared pytest fixtures for the Hospital System suite.
+
+Reuses the bootstrap in tests/base.py (sys.path, dedicated MySQL test DB URI,
+test secret, and reset_db) so the app is configured exactly once, then layers
+pytest fixtures on top. ClinicTestCase tests manage their own DB lifecycle and
+are skipped by the autouse fixture to prevent double resets.
+"""
 import itertools
 import unittest
 from datetime import datetime, timedelta
@@ -17,16 +23,18 @@ from src.model.models import (
 _counter = itertools.count(1)
 
 
+# --------------------------------------------------------------------------- app / db
 @pytest.fixture(autouse=True)
 def app(request):
+    """Fresh seeded MySQL test DB for every pytest test."""
     flask_app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
-    # ClinicTestCase.setUp() already pushes a context and resets the DB.
     if isinstance(request.instance, unittest.TestCase):
         yield flask_app
         return
     with flask_app.app_context():
         reset_db()
         yield flask_app
+        db.session.rollback()
         db.session.remove()
 
 
@@ -37,11 +45,16 @@ def client(app):
 
 @pytest.fixture
 def uid():
-    return lambda email: User.query.filter_by(email=email).one().user_id
+    """email -> user_id for any existing user."""
+    def _uid(email):
+        return User.query.filter_by(email=email).one().user_id
+    return _uid
 
 
+# --------------------------------------------------------------------------- http helpers
 @pytest.fixture
 def login_as(client):
+    """Put an existing user into the session (skips the /login form)."""
     def _login(email):
         user = User.query.filter_by(email=email).one()
         with client.session_transaction() as sess:
@@ -54,6 +67,7 @@ def login_as(client):
 
 @pytest.fixture
 def flashes(client):
+    """Read (and consume) the flashed messages as a list of (category, message)."""
     def _read():
         with client.session_transaction() as sess:
             return [tuple(f) for f in sess.pop("_flashes", [])]
@@ -73,8 +87,10 @@ def endpoint_url(app):
     return _url
 
 
+# --------------------------------------------------------------------------- data factories
 @pytest.fixture
 def make_slot():
+    """Deterministic future slot: the first `weekday` (Mon=0) strictly after today."""
     def _make(weekday=0, hour=10, minute=0, weeks_ahead=1):
         now = datetime.now()
         days = (weekday - now.weekday()) % 7 or 7
@@ -112,6 +128,7 @@ def make_appointment(uid):
 
 @pytest.fixture
 def make_doctor():
+    """Returns the new doctor's id. schedule=None -> doctor with no schedule row."""
     def _make(name="Dr. Test", specialty="General Practice", fee=100.0,
               schedule=("09:00-17:00", "13:00-14:00", "Friday,Saturday")):
         user = User(email=f"doctor{next(_counter)}@test.example", role="doctor", status="active")
@@ -119,14 +136,20 @@ def make_doctor():
         db.session.add(user)
         db.session.flush()
         db.session.add(Doctor(
-            doctor_id=user.user_id, name=name, specialty=specialty,
-            alma_mater="", live_status="Available", consultation_fee=fee,
+            doctor_id=user.user_id,
+            name=name,
+            specialty=specialty,
+            alma_mater="",
+            live_status="Available",
+            consultation_fee=fee,
         ))
         if schedule is not None:
             hours, breaks, days = schedule
             db.session.add(DoctorSchedule(
-                doctor_id=user.user_id, working_hours=hours,
-                break_times=breaks, unavailable_days=days,
+                doctor_id=user.user_id,
+                working_hours=hours,
+                break_times=breaks,
+                unavailable_days=days,
             ))
         db.session.commit()
         return user.user_id
@@ -135,6 +158,7 @@ def make_doctor():
 
 @pytest.fixture
 def make_patient():
+    """Returns the new patient's EMAIL (use uid(email) for the id)."""
     def _make(name="Other Patient"):
         email = f"patient{next(_counter)}@test.example"
         user = User(email=email, role="patient", status="active")
@@ -142,8 +166,10 @@ def make_patient():
         db.session.add(user)
         db.session.flush()
         db.session.add(Patient(
-            patient_id=user.user_id, name=name,
-            emergency_contact="", insurance_info="",
+            patient_id=user.user_id,
+            name=name,
+            emergency_contact="",
+            insurance_info="",
         ))
         db.session.commit()
         return email
@@ -160,8 +186,12 @@ def make_care_plan(uid, make_slot):
             s2 = make_slot(0, 10, 0, weeks_ahead=2).strftime("%Y-%m-%d %H:%M")
             dates = f"{s1}, {s2}"
         plan = CarePlan(
-            patient_id=uid(patient), doctor_id=uid(doctor), title=title,
-            appointment_dates=dates, notes=notes, status=status,
+            patient_id=uid(patient),
+            doctor_id=uid(doctor),
+            title=title,
+            appointment_dates=dates,
+            notes=notes,
+            status=status,
         )
         if created_at is not None:
             plan.created_at = created_at
@@ -171,9 +201,10 @@ def make_care_plan(uid, make_slot):
     return _make
 
 
+# --------------------------------------------------------------------------- failure injection
 @pytest.fixture
 def fail_commit(monkeypatch):
-    """Uses stdlib monkeypatch instead of pytest-mock."""
+    """Call AFTER arranging data. Next commit raises SQLAlchemyError; returns the rollback mock."""
     def _arm():
         monkeypatch.setattr(db.session, "commit", Mock(side_effect=SQLAlchemyError("boom")))
         rb = Mock()
