@@ -1,15 +1,33 @@
 """Flask entry point: wires config, database, blueprints and public pages."""
-from flask import Flask, flash, redirect, render_template, request, url_for
+import sys
 from datetime import datetime
+from pathlib import Path
 
-from config import Config
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from flask import Flask, flash, redirect, render_template, request, session, url_for
+
+from src.config import Config
+from src.controller.routes.admin import admin_bp
 from src.controller.routes.appointment import appointment_bp
 from src.controller.routes.auth import auth_bp
 from src.controller.routes.clinical import clinical_bp
 from src.controller.routes.doctor import doctor_bp
 from src.controller.routes.patient import patient_bp
-from src.controller.routes.admin import admin_bp  
 from src.model.database import db, init_db, seed_data
+
+app = Flask(__name__, template_folder="view/templates", static_folder="view/static")
+app.config.from_object(Config)
+
+# Create tables, then insert demo accounts (only if the database is empty).
+init_db(app)
+with app.app_context():
+    seed_data()
+
+for blueprint in (auth_bp, patient_bp, doctor_bp, appointment_bp, clinical_bp, admin_bp):
+    app.register_blueprint(blueprint)
 
 app = Flask(__name__, template_folder="view/templates", static_folder="view/static")
 app.config.from_object(Config)

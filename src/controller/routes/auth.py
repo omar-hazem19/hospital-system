@@ -99,7 +99,7 @@ def login():
                 session["user_id"] = user.user_id
                 session["role"] = user.role
                 session["email"] = user.email
-                session[last_activity] = datetime.utcnow().timestamp()
+                session["last_activity"] = datetime.utcnow().timestamp()
                 return redirect(home_for_role(user.role))  # admin -> /admin/dashboard
     return render_template("login.html")
 

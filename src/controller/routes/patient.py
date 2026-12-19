@@ -3,9 +3,19 @@ from flask import Blueprint, flash, redirect, render_template, request, session,
 from pydantic import ValidationError
 
 from src.controller.routes.auth import role_required
-from src.model.schemas import FeedbackSchema, PatientProfileSchema, error_message,CreateCarePlanSchema
-from src.model.services import get_patient_billing_detail, get_patient_dashboard_data, update_patient_profile,create_care_plan
-from src.controller.auth_utils import first_error
+from src.model.schemas import (
+    CreateCarePlanSchema,
+    FeedbackSchema,
+    PatientProfileSchema,
+    error_message,
+)
+from src.model.services import (
+    create_care_plan,
+    get_patient_billing_detail,
+    get_patient_dashboard_data,
+    submit_appointment_feedback,
+    update_patient_profile,
+)
 
 patient_bp = Blueprint("patient", __name__)
 
@@ -19,10 +29,16 @@ def dashboard():
         flash(error_message(e), "danger")
         session.clear()
         return redirect(url_for("auth.login"))
-    return render_template("patient_dashboard.html",
-                           patient=data["patient"], appointments=data["appointments"],
-                           records=data["records"], prescriptions=data["prescriptions"],
-                           bills=data["bills"])
+    return render_template(
+        "patient_dashboard.html",
+        patient=data["patient"],
+        appointments=data["appointments"],
+        records=data["records"],
+        prescriptions=data["prescriptions"],
+        bills=data["bills"],
+        care_plans=data["care_plans"],
+        doctors=data["doctors"],
+    )
 
 
 @patient_bp.route("/patient/profile", methods=["POST"])
@@ -34,8 +50,12 @@ def update_profile():
             emergency_contact=request.form.get("emergency_contact", ""),
             insurance_info=request.form.get("insurance_info", ""),
         )
-        update_patient_profile(session["user_id"], data.name,
-                               data.emergency_contact, data.insurance_info)
+        update_patient_profile(
+            session["user_id"],
+            data.name,
+            data.emergency_contact,
+            data.insurance_info,
+        )
         flash("Your profile has been updated.", "success")
     except (ValidationError, ValueError) as e:
         flash(error_message(e), "danger")
@@ -47,15 +67,18 @@ def update_profile():
 def create_plan():
     try:
         data = CreateCarePlanSchema(**request.form.to_dict())
-        create_care_plan(session["user_id"], data.doctor_id, data.title,
-                         data.appointment_dates, data.notes)
-    except ValidationError as err:
-        flash(first_error(err), "danger")
-    except ValueError as err:
-        flash(str(err), "danger")
+        create_care_plan(
+            session["user_id"],
+            data.doctor_id,
+            data.title,
+            data.appointment_dates,
+            data.notes,
+        )
+    except (ValidationError, ValueError) as err:
+        flash(error_message(err), "danger")
     else:
         flash("Care plan submitted to doctor for review.", "success")
-    return redirect("/patient/dashboard")
+    return redirect(url_for("patient.dashboard"))
 
 
 @patient_bp.route("/patient/billing/<int:bill_id>")
